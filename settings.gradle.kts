@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Azimuth"
+rootProject.name = "CompassX"
 
 include(":app")

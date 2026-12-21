@@ -1,6 +1,6 @@
 {
-  "name": "Azimuth",
-  "description": "Precision Material 3 Expressive Compass & Level with True North declination, 2D/1D inclinometer, 6 palettes, and tactile haptics.",
+  "name": "CompassX",
+  "description": "CompassX — precision compass and level with True North declination, 2D/1D inclinometer, 6 palettes, and tactile haptics.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
