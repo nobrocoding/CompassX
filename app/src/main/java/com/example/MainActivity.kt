@@ -1,0 +1,228 @@
+package com.example
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.InstrumentTab
+import com.example.ui.components.BottomInstrumentPillNav
+import com.example.ui.screens.CompassScreen
+import com.example.ui.screens.LevelScreen
+import com.example.ui.sheets.HapticsSheet
+import com.example.ui.sheets.ThemeStudioSheet
+import com.example.ui.theme.AzimuthAppTheme
+import com.example.ui.theme.AzimuthTheme
+import com.example.viewmodel.InstrumentViewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AzimuthRootApp()
+        }
+    }
+}
+
+@Composable
+private fun AzimuthRootApp(
+    viewModel: InstrumentViewModel = viewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val granted = (result[Manifest.permission.ACCESS_FINE_LOCATION] == true) ||
+            (result[Manifest.permission.ACCESS_COARSE_LOCATION] == true)
+        viewModel.onLocationPermissionResult(granted)
+    }
+
+    val requestLocationPermission = {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (fineGranted || coarseGranted) {
+            viewModel.onLocationPermissionResult(true)
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+    }
+
+    // Check or request location permission on launch when True North is enabled
+    LaunchedEffect(Unit) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (fineGranted || coarseGranted) {
+            viewModel.onLocationPermissionResult(true)
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+    }
+
+    // Hook sensors & location to lifecycle (also re-check permission when returning from Settings)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    val fineGranted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val coarseGranted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    viewModel.onLocationPermissionResult(fineGranted || coarseGranted)
+                    viewModel.onStart()
+                }
+                Lifecycle.Event.ON_STOP -> viewModel.onStop()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.onStop()
+        }
+    }
+
+    AzimuthAppTheme(
+        surfaceMode = state.surfaceMode,
+        palette = state.palette,
+        highContrast = state.highContrast,
+        useDynamicColor = state.useDynamicColor,
+    ) {
+        val colors = AzimuthTheme.colors
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.surfaceCanvas),
+        ) {
+            // Main Screen Content with smooth M3 Expressive spring transitions
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(bottom = 84.dp),
+            ) {
+                AnimatedContent(
+                    targetState = state.activeTab,
+                    transitionSpec = {
+                        val slideDir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        val springOffset = spring<IntOffset>(stiffness = 280f, dampingRatio = 0.84f)
+                        (slideInHorizontally(animationSpec = springOffset) { it / 7 * slideDir } + fadeIn(androidx.compose.animation.core.tween(220))) togetherWith
+                            (slideOutHorizontally(animationSpec = springOffset) { -it / 7 * slideDir } + fadeOut(androidx.compose.animation.core.tween(170)))
+                    },
+                    label = "tab_content_transition",
+                ) { tab ->
+                    when (tab) {
+                        InstrumentTab.COMPASS -> CompassScreen(
+                            state = state,
+                            onToggleNorthMode = { viewModel.toggleNorthMode(requestLocationPermission) },
+                            onOpenThemeStudio = { viewModel.setShowThemeStudio(true) },
+                            onOpenCalibration = { viewModel.setShowHapticsSheet(true) },
+                            onTapDial = viewModel::toggleBearingLock,
+                            onUnlockBearing = viewModel::unlockBearing,
+                            onToggleCoordsFormat = viewModel::toggleCoordsFormat,
+                            onCopyCoordinates = viewModel::onCoordinatesCopied,
+                            onRequestLocation = requestLocationPermission,
+                            onToggleElevationUnit = { viewModel.toggleElevationUnit(requestLocationPermission) },
+                            onDismissBanner = viewModel::dismissBanner,
+                        )
+
+                        InstrumentTab.LEVEL -> LevelScreen(
+                            state = state,
+                            onSelectLevelMode = viewModel::selectLevelMode,
+                            onOpenThemeStudio = { viewModel.setShowThemeStudio(true) },
+                            onOpenCalibration = { viewModel.setShowHapticsSheet(true) },
+                            onZeroCalibrate = viewModel::zeroOrResetLevel,
+                        )
+                    }
+                }
+            }
+
+            // Floating bottom Instrument Pill Navigation
+            BottomInstrumentPillNav(
+                activeTab = state.activeTab,
+                onSelectTab = viewModel::selectTab,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+
+            // Theme Studio Bottom Sheet Overlay
+            ThemeStudioSheet(
+                state = state,
+                onDismiss = { viewModel.setShowThemeStudio(false) },
+                onSelectSurfaceMode = viewModel::setSurfaceMode,
+                onSelectPalette = viewModel::setPalette,
+                onToggleDynamicColor = viewModel::toggleDynamicColor,
+            )
+
+            // Haptics Settings Bottom Sheet Overlay (Auto-Calibrating Sensors)
+            HapticsSheet(
+                state = state,
+                onDismiss = { viewModel.setShowHapticsSheet(false) },
+                onSelectBezelTick = viewModel::setBezelTickInterval,
+                onSelectHapticIntensity = viewModel::setHapticIntensity,
+                onToggleAutoLevel = viewModel::setAutoLevelMode,
+            )
+        }
+    }
+}

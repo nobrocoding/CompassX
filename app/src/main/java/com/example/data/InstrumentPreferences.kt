@@ -1,0 +1,120 @@
+package com.example.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.ui.theme.InstrumentPalette
+import com.example.ui.theme.SurfaceMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.instrumentDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "azimuth_preferences",
+)
+
+data class StoredPreferences(
+    val surfaceMode: SurfaceMode = SurfaceMode.DARK,
+    val palette: InstrumentPalette = InstrumentPalette.VERMILION,
+    val highContrast: Boolean = false,
+    val useDynamicColor: Boolean = false,
+    val trueNorthRequested: Boolean = true,
+    val coordsFormat: CoordsFormat = CoordsFormat.DMS,
+    val elevationUnit: ElevationUnit = ElevationUnit.METERS,
+    val bezelTickInterval: BezelTickInterval = BezelTickInterval.DEG_5,
+    val hapticIntensity: HapticIntensity = HapticIntensity.CRISP,
+    val rollZeroOffset: Float = 0f,
+    val pitchZeroOffset: Float = 0f,
+    val autoLevelMode: Boolean = false,
+)
+
+class InstrumentPreferences(private val context: Context) {
+
+    private object Keys {
+        val SURFACE_MODE = stringPreferencesKey("surface_mode")
+        val PALETTE = stringPreferencesKey("palette")
+        val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
+        val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val TRUE_NORTH = booleanPreferencesKey("true_north")
+        val COORDS_FORMAT = stringPreferencesKey("coords_format")
+        val ELEVATION_UNIT = stringPreferencesKey("elevation_unit")
+        val BEZEL_TICK = stringPreferencesKey("bezel_tick_interval")
+        val HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
+        val ROLL_OFFSET = floatPreferencesKey("roll_zero_offset")
+        val PITCH_OFFSET = floatPreferencesKey("pitch_zero_offset")
+        val AUTO_LEVEL_MODE = booleanPreferencesKey("auto_level_mode")
+    }
+
+    val preferencesFlow: Flow<StoredPreferences> = context.instrumentDataStore.data.map { prefs ->
+        StoredPreferences(
+            surfaceMode = prefs[Keys.SURFACE_MODE].toEnumOrDefault(SurfaceMode.DARK),
+            palette = prefs[Keys.PALETTE].toEnumOrDefault(InstrumentPalette.VERMILION),
+            highContrast = prefs[Keys.HIGH_CONTRAST] ?: false,
+            useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
+            trueNorthRequested = prefs[Keys.TRUE_NORTH] ?: true,
+            coordsFormat = prefs[Keys.COORDS_FORMAT].toEnumOrDefault(CoordsFormat.DMS),
+            elevationUnit = prefs[Keys.ELEVATION_UNIT].toEnumOrDefault(ElevationUnit.METERS),
+            bezelTickInterval = prefs[Keys.BEZEL_TICK].toEnumOrDefault(BezelTickInterval.DEG_5),
+            hapticIntensity = prefs[Keys.HAPTIC_INTENSITY].toEnumOrDefault(HapticIntensity.CRISP),
+            rollZeroOffset = prefs[Keys.ROLL_OFFSET] ?: 0f,
+            pitchZeroOffset = prefs[Keys.PITCH_OFFSET] ?: 0f,
+            autoLevelMode = prefs[Keys.AUTO_LEVEL_MODE] ?: false,
+        )
+    }
+
+    suspend fun setSurfaceMode(mode: SurfaceMode) {
+        context.instrumentDataStore.edit { it[Keys.SURFACE_MODE] = mode.name }
+    }
+
+    suspend fun setPalette(palette: InstrumentPalette) {
+        context.instrumentDataStore.edit { it[Keys.PALETTE] = palette.name }
+    }
+
+    suspend fun setHighContrast(enabled: Boolean) {
+        context.instrumentDataStore.edit { it[Keys.HIGH_CONTRAST] = enabled }
+    }
+
+    suspend fun setUseDynamicColor(enabled: Boolean) {
+        context.instrumentDataStore.edit { it[Keys.USE_DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setTrueNorth(enabled: Boolean) {
+        context.instrumentDataStore.edit { it[Keys.TRUE_NORTH] = enabled }
+    }
+
+    suspend fun setCoordsFormat(format: CoordsFormat) {
+        context.instrumentDataStore.edit { it[Keys.COORDS_FORMAT] = format.name }
+    }
+
+    suspend fun setElevationUnit(unit: ElevationUnit) {
+        context.instrumentDataStore.edit { it[Keys.ELEVATION_UNIT] = unit.name }
+    }
+
+    suspend fun setBezelTickInterval(interval: BezelTickInterval) {
+        context.instrumentDataStore.edit { it[Keys.BEZEL_TICK] = interval.name }
+    }
+
+    suspend fun setHapticIntensity(intensity: HapticIntensity) {
+        context.instrumentDataStore.edit { it[Keys.HAPTIC_INTENSITY] = intensity.name }
+    }
+
+    suspend fun setZeroOffsets(rollOffset: Float, pitchOffset: Float) {
+        context.instrumentDataStore.edit {
+            it[Keys.ROLL_OFFSET] = rollOffset
+            it[Keys.PITCH_OFFSET] = pitchOffset
+        }
+    }
+
+    suspend fun setAutoLevelMode(enabled: Boolean) {
+        context.instrumentDataStore.edit { it[Keys.AUTO_LEVEL_MODE] = enabled }
+    }
+}
+
+private inline fun <reified T : Enum<T>> String?.toEnumOrDefault(default: T): T {
+    if (this == null) return default
+    return enumValues<T>().firstOrNull { it.name == this } ?: default
+}
