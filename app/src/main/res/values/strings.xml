@@ -8,6 +8,7 @@
     <!-- Top bar & Accessibility -->
     <string name="true_north">True North</string>
     <string name="magnetic_north">Magnetic North</string>
+    <string name="cd_app_logo">Azimuth app logo</string>
     <string name="cd_theme_studio">Open Theme Studio</string>
     <string name="cd_calibration_haptics">Open Haptics settings</string>
     <string name="cd_north_mode">Toggle True North or Magnetic North</string>
