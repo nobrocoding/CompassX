@@ -30,6 +30,7 @@ data class StoredPreferences(
     val rollZeroOffset: Float = 0f,
     val pitchZeroOffset: Float = 0f,
     val autoLevelMode: Boolean = false,
+    val mapModeEnabled: Boolean = false,
 )
 
 class InstrumentPreferences(private val context: Context) {
@@ -47,6 +48,7 @@ class InstrumentPreferences(private val context: Context) {
         val ROLL_OFFSET = floatPreferencesKey("roll_zero_offset")
         val PITCH_OFFSET = floatPreferencesKey("pitch_zero_offset")
         val AUTO_LEVEL_MODE = booleanPreferencesKey("auto_level_mode")
+        val MAP_MODE_ENABLED = booleanPreferencesKey("map_mode_enabled")
     }
 
     val preferencesFlow: Flow<StoredPreferences> = context.instrumentDataStore.data.map { prefs ->
@@ -63,6 +65,7 @@ class InstrumentPreferences(private val context: Context) {
             rollZeroOffset = prefs[Keys.ROLL_OFFSET] ?: 0f,
             pitchZeroOffset = prefs[Keys.PITCH_OFFSET] ?: 0f,
             autoLevelMode = prefs[Keys.AUTO_LEVEL_MODE] ?: false,
+            mapModeEnabled = prefs[Keys.MAP_MODE_ENABLED] ?: false,
         )
     }
 
@@ -111,6 +114,10 @@ class InstrumentPreferences(private val context: Context) {
 
     suspend fun setAutoLevelMode(enabled: Boolean) {
         context.instrumentDataStore.edit { it[Keys.AUTO_LEVEL_MODE] = enabled }
+    }
+
+    suspend fun setMapModeEnabled(enabled: Boolean) {
+        context.instrumentDataStore.edit { it[Keys.MAP_MODE_ENABLED] = enabled }
     }
 }
 

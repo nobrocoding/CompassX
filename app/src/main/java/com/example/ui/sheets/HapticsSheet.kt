@@ -61,6 +61,7 @@ fun HapticsSheet(
     onSelectBezelTick: (BezelTickInterval) -> Unit,
     onSelectHapticIntensity: (HapticIntensity) -> Unit,
     onToggleAutoLevel: (Boolean) -> Unit,
+    onToggleMapMode: (Boolean) -> Unit,
 ) {
     val colors = AzimuthTheme.colors
 
@@ -210,6 +211,63 @@ fun HapticsSheet(
                 Switch(
                     checked = state.autoLevelMode,
                     onCheckedChange = onToggleAutoLevel,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        uncheckedThumbColor = colors.onCanvasMuted,
+                        uncheckedTrackColor = colors.cardHighest,
+                    ),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Map Mode Toggle Card (expands bottom nav to Compass | Level | Map | Track)
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = colors.cardHigh,
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (state.mapModeEnabled) colors.accent.copy(alpha = 0.5f) else colors.outlineSubtle.copy(alpha = 0.35f),
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(
+                    role = Role.Switch,
+                    onClick = { onToggleMapMode(!state.mapModeEnabled) },
+                )
+                .testTag("haptics_map_mode_toggle"),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.map_mode_title),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.onCanvas,
+                    )
+                    Text(
+                        text = stringResource(
+                            if (state.mapModeEnabled) R.string.map_mode_subtitle_on else R.string.map_mode_subtitle_off,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onCanvasMuted,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = state.mapModeEnabled,
+                    onCheckedChange = onToggleMapMode,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = colors.onAccent,
                         checkedTrackColor = colors.accent,

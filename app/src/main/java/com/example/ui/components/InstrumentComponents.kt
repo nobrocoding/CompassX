@@ -1,11 +1,17 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,8 +32,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -211,21 +219,30 @@ fun <T> ConnectedSegmentGroup(
 }
 
 /**
- * Floating 2-tab Instrument Pill Navigation (Compass | Level) matching the Figma screenshots.
+ * Floating Instrument Pill Navigation:
+ * - Map Mode OFF: 2 tabs (Compass | Level)
+ * - Map Mode ON: smoothly expands via M3 Expressive spring to 4 tabs (Compass | Level | Map | Track)
  * Respects system navigation bar insets for gesture pill & 3-button nav safety.
  */
 @Composable
 fun BottomInstrumentPillNav(
     activeTab: InstrumentTab,
+    mapModeEnabled: Boolean,
     onSelectTab: (InstrumentTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = AzimuthTheme.colors
+    val tabSpacing by animateDpAsState(
+        targetValue = if (mapModeEnabled) 2.dp else 4.dp,
+        animationSpec = ExpressiveDpSpring,
+        label = "nav_tab_spacing",
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 16.dp, top = 8.dp),
+            .padding(bottom = 16.dp, top = 8.dp, start = 12.dp, end = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -233,16 +250,25 @@ fun BottomInstrumentPillNav(
             color = colors.cardHighest,
             border = BorderStroke(1.dp, colors.outlineSubtle.copy(alpha = if (colors.highContrast) 1f else 0.7f)),
             shadowElevation = if (colors.isDark) 0.dp else 6.dp,
+            modifier = Modifier
+                .animateContentSize(
+                    animationSpec = spring(
+                        stiffness = 290f,
+                        dampingRatio = 0.82f,
+                    ),
+                )
+                .testTag("bottom_pill_nav"),
         ) {
             Row(
                 modifier = Modifier.padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(tabSpacing),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 InstrumentNavPill(
                     label = stringResource(R.string.nav_compass),
                     icon = Icons.Outlined.Explore,
                     selected = activeTab == InstrumentTab.COMPASS,
+                    compact = mapModeEnabled,
                     onClick = { onSelectTab(InstrumentTab.COMPASS) },
                     modifier = Modifier.testTag("tab_compass"),
                 )
@@ -250,9 +276,43 @@ fun BottomInstrumentPillNav(
                     label = stringResource(R.string.nav_level),
                     icon = Icons.Rounded.GraphicEq,
                     selected = activeTab == InstrumentTab.LEVEL,
+                    compact = mapModeEnabled,
                     onClick = { onSelectTab(InstrumentTab.LEVEL) },
                     modifier = Modifier.testTag("tab_level"),
                 )
+                AnimatedVisibility(
+                    visible = mapModeEnabled,
+                    enter = fadeIn(tween(220)) + expandHorizontally(
+                        animationSpec = spring(stiffness = 290f, dampingRatio = 0.82f),
+                        expandFrom = Alignment.Start,
+                    ),
+                    exit = fadeOut(tween(150)) + shrinkHorizontally(
+                        animationSpec = spring(stiffness = 320f, dampingRatio = 0.88f),
+                        shrinkTowards = Alignment.Start,
+                    ),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(tabSpacing),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        InstrumentNavPill(
+                            label = stringResource(R.string.nav_map),
+                            icon = Icons.Outlined.Map,
+                            selected = activeTab == InstrumentTab.MAP,
+                            compact = true,
+                            onClick = { onSelectTab(InstrumentTab.MAP) },
+                            modifier = Modifier.testTag("tab_map"),
+                        )
+                        InstrumentNavPill(
+                            label = stringResource(R.string.nav_track),
+                            icon = Icons.Rounded.NearMe,
+                            selected = activeTab == InstrumentTab.TRACK,
+                            compact = true,
+                            onClick = { onSelectTab(InstrumentTab.TRACK) },
+                            modifier = Modifier.testTag("tab_track"),
+                        )
+                    }
+                }
             }
         }
     }
@@ -263,6 +323,7 @@ private fun InstrumentNavPill(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -278,9 +339,24 @@ private fun InstrumentNavPill(
         label = "nav_content",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) Color.Transparent else colors.accent.copy(alpha = 0.35f),
+        targetValue = if (selected) Color.Transparent else colors.accent.copy(alpha = 0.45f),
         animationSpec = ExpressiveColorSpring,
         label = "nav_border",
+    )
+    val horizontalPadding by animateDpAsState(
+        targetValue = if (compact) 11.dp else 22.dp,
+        animationSpec = ExpressiveDpSpring,
+        label = "nav_padding",
+    )
+    val iconSize by animateDpAsState(
+        targetValue = if (compact) 16.dp else 20.dp,
+        animationSpec = ExpressiveDpSpring,
+        label = "nav_icon_size",
+    )
+    val iconGap by animateDpAsState(
+        targetValue = if (compact) 4.dp else 8.dp,
+        animationSpec = ExpressiveDpSpring,
+        label = "nav_icon_gap",
     )
 
     Row(
@@ -295,7 +371,7 @@ private fun InstrumentNavPill(
                 indication = ripple(bounded = true),
                 onClick = onClick,
             )
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -303,17 +379,19 @@ private fun InstrumentNavPill(
             imageVector = icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(iconSize),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(iconGap))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 14.sp,
+                fontSize = if (compact) 12.sp else 14.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             ),
             color = contentColor,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

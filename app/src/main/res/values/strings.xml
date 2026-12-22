@@ -4,6 +4,8 @@
     <!-- Navigation -->
     <string name="nav_compass">Compass</string>
     <string name="nav_level">Level</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_track">Track</string>
 
     <!-- Top bar & Accessibility -->
     <string name="true_north">True North</string>
@@ -87,4 +89,57 @@
     <string name="label_vertical">Vertical</string>
     <string name="label_horizontal">Horizontal</string>
     <string name="action_done">Done</string>
+
+    <!-- Map Mode & Offline Settings -->
+    <string name="map_mode_title">Map Mode</string>
+    <string name="map_mode_subtitle_off">Simple Compass Mode · Compass &amp; Level only</string>
+    <string name="map_mode_subtitle_on">Expanded · Compass, Level, Map &amp; Track</string>
+    <string name="offline_area_row_title">Offline Map Area</string>
+
+    <!-- Map Screen -->
+    <string name="map_search_hint">Search place or coordinates</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_zoom_in">Zoom in</string>
+    <string name="cd_zoom_out">Zoom out</string>
+    <string name="map_offline_badge">Offline</string>
+    <string name="action_locate">Locate</string>
+    <string name="action_download">Download</string>
+
+    <!-- Track Screen -->
+    <string name="track_status_on">Backtracking ON</string>
+    <string name="track_status_paused">Paused</string>
+    <string name="track_status_ready">Ready</string>
+    <string name="track_empty_hint">Tap Start to record your breadcrumb path</string>
+    <string name="label_distance">Distance</string>
+    <string name="label_duration">Duration</string>
+    <string name="action_start">Start</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Map Export Sheet -->
+    <string name="export_sheet_title">Export Map</string>
+    <string name="export_sheet_subtitle">Save or share an offline emergency reference</string>
+    <string name="export_png_title">PNG Image</string>
+    <string name="export_png_subtitle">Dark-mode snapshot with pins, trail &amp; scale bar</string>
+    <string name="export_pdf_title">PDF Reference Sheet</string>
+    <string name="export_pdf_subtitle">Printable A4 sheet with coordinates &amp; map frame</string>
+    <string name="export_geojson_title">GeoJSON Data</string>
+    <string name="export_geojson_subtitle">Standard coordinates, landmark &amp; track LineString</string>
+    <string name="export_attribution_note">Includes %1$s attribution.</string>
+
+    <!-- Offline Area Sheet -->
+    <string name="offline_sheet_title">Offline Map Area</string>
+    <string name="offline_sheet_subtitle">Cache OpenStreetMap tiles for offline reference</string>
+    <string name="offline_center_label">Center</string>
+    <string name="offline_radius_label">Region Radius</string>
+    <string name="offline_planned_tiles_fmt">~%1$d tiles (%2$s)</string>
+    <string name="offline_cap_note">Capped at %1$d tiles</string>
+    <string name="offline_cache_label">Local Tile Cache</string>
+    <string name="offline_cache_stats_fmt">%1$d tiles · %2$s</string>
+    <string name="offline_downloading_fmt">Caching %1$d / %2$d tiles…</string>
+    <string name="offline_completed_fmt">Saved %1$d tiles for offline use</string>
+    <string name="offline_download_button">Download Area</string>
+    <string name="offline_downloading_button">Downloading…</string>
+    <string name="offline_clear_cache_button">Clear Cache</string>
 </resources>

@@ -16,10 +16,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,8 +31,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,7 +66,11 @@ import com.example.data.InstrumentTab
 import com.example.ui.components.BottomInstrumentPillNav
 import com.example.ui.screens.CompassScreen
 import com.example.ui.screens.LevelScreen
+import com.example.ui.screens.MapScreen
+import com.example.ui.screens.TrackScreen
 import com.example.ui.sheets.HapticsSheet
+import com.example.ui.sheets.MapExportSheet
+import com.example.ui.sheets.OfflineAreaSheet
 import com.example.ui.sheets.ThemeStudioSheet
 import com.example.ui.theme.AzimuthAppTheme
 import com.example.ui.theme.AzimuthTheme
@@ -222,13 +231,81 @@ private fun AzimuthRootApp(
                             onOpenCalibration = { viewModel.setShowHapticsSheet(true) },
                             onZeroCalibrate = viewModel::zeroOrResetLevel,
                         )
+
+                        InstrumentTab.MAP -> MapScreen(
+                            state = state,
+                            tileManager = viewModel.tileManager,
+                            onSearchQueryChanged = viewModel::onMapSearchQueryChanged,
+                            onSelectSearchResult = viewModel::selectSearchedPlace,
+                            onClearSearch = viewModel::clearSearch,
+                            onPanMap = viewModel::panMapTo,
+                            onChangeZoom = viewModel::setMapZoom,
+                            onLocate = {
+                                requestLocationPermission()
+                                viewModel.locateUserOnMap()
+                            },
+                            onOpenExport = { viewModel.setShowExportSheet(true) },
+                            onOpenThemeStudio = { viewModel.setShowThemeStudio(true) },
+                            onOpenCalibration = { viewModel.setShowHapticsSheet(true) },
+                        )
+
+                        InstrumentTab.TRACK -> TrackScreen(
+                            state = state,
+                            onStart = {
+                                requestLocationPermission()
+                                viewModel.startTracking()
+                            },
+                            onPause = viewModel::pauseTracking,
+                            onResume = viewModel::resumeTracking,
+                            onDelete = viewModel::deleteTrack,
+                            onOpenThemeStudio = { viewModel.setShowThemeStudio(true) },
+                            onOpenCalibration = { viewModel.setShowHapticsSheet(true) },
+                        )
                     }
+                }
+            }
+
+            // Floating feedback toast on Map / Track / Level tabs (Compass shows its own banner)
+            AnimatedVisibility(
+                visible = state.statusBannerMessage != null && state.activeTab != InstrumentTab.COMPASS,
+                enter = fadeIn(tween(200)) + slideInVertically { it / 2 },
+                exit = fadeOut(tween(180)) + slideOutVertically { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 86.dp, start = 20.dp, end = 20.dp),
+            ) {
+                state.statusBannerMessage?.let { msg ->
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.cardHighest,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.accent.copy(alpha = 0.4f)),
+                        shadowElevation = 6.dp,
+                        onClick = viewModel::dismissBanner,
+                        modifier = Modifier.testTag("global_status_banner"),
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onCanvas,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+
+            // Auto-dismiss transient status banners after 3.2 seconds
+            LaunchedEffect(state.statusBannerMessage) {
+                if (state.statusBannerMessage != null) {
+                    delay(3200L)
+                    viewModel.dismissBanner()
                 }
             }
 
             // Floating bottom Instrument Pill Navigation
             BottomInstrumentPillNav(
                 activeTab = state.activeTab,
+                mapModeEnabled = state.mapModeEnabled,
                 onSelectTab = viewModel::selectTab,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
@@ -240,6 +317,12 @@ private fun AzimuthRootApp(
                 onSelectSurfaceMode = viewModel::setSurfaceMode,
                 onSelectPalette = viewModel::setPalette,
                 onToggleDynamicColor = viewModel::toggleDynamicColor,
+                onToggleMapMode = viewModel::setMapModeEnabled,
+                onOpenOfflineArea = {
+                    viewModel.setShowThemeStudio(false)
+                    viewModel.refreshCacheStats()
+                    viewModel.setShowOfflineAreaSheet(true)
+                },
             )
 
             // Haptics Settings Bottom Sheet Overlay (Auto-Calibrating Sensors)
@@ -249,6 +332,24 @@ private fun AzimuthRootApp(
                 onSelectBezelTick = viewModel::setBezelTickInterval,
                 onSelectHapticIntensity = viewModel::setHapticIntensity,
                 onToggleAutoLevel = viewModel::setAutoLevelMode,
+                onToggleMapMode = viewModel::setMapModeEnabled,
+            )
+
+            // Map Export Modal (PNG / PDF / GeoJSON)
+            MapExportSheet(
+                state = state,
+                onDismiss = { viewModel.setShowExportSheet(false) },
+                onExport = viewModel::exportMap,
+            )
+
+            // Offline Map Area Download Modal
+            OfflineAreaSheet(
+                state = state,
+                tileManager = viewModel.tileManager,
+                onDismiss = { viewModel.setShowOfflineAreaSheet(false) },
+                onSelectRadiusKm = viewModel::setOfflineRadiusKm,
+                onStartDownload = viewModel::startOfflineAreaDownload,
+                onClearCache = viewModel::clearOfflineTileCache,
             )
 
             // Brief cold-start splash overlay showing the exact official app_logo
@@ -273,8 +374,13 @@ private fun AzimuthRootApp(
                             contentDescription = stringResource(R.string.cd_app_logo),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .size(124.dp)
+                                .size(128.dp)
                                 .clip(RoundedCornerShape(28.dp))
+                                .border(
+                                    width = 1.5.dp,
+                                    color = colors.outlineSubtle.copy(alpha = 0.45f),
+                                    shape = RoundedCornerShape(28.dp),
+                                )
                                 .testTag("splash_app_logo"),
                         )
                         Text(
