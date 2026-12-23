@@ -103,5 +103,5 @@
     <string name="footer_built_in_india">Built with ❤️ in India</string>
     <string name="footer_open_source">Fully Open Source</string>
     <string name="footer_made_by">Made by @nobrocoding</string>
-    <string name="footer_version_badge">v1.0-beta</string>
+    <string name="footer_version_badge">v%1$s</string>
 </resources>

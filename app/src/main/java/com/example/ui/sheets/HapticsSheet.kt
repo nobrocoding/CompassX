@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.BezelTickInterval
 import com.example.data.HapticIntensity
@@ -407,7 +408,7 @@ fun HapticsSheet(
                 modifier = Modifier.testTag("version_badge"),
             ) {
                 Text(
-                    text = stringResource(R.string.footer_version_badge),
+                    text = stringResource(R.string.footer_version_badge, BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = RedHatMonoFamily,
                         fontWeight = FontWeight.SemiBold,

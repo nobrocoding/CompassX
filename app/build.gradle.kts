@@ -16,8 +16,9 @@ android {
     applicationId = "com.aistudio.compasslevel.vqrmkx"
     minSdk = 24
     targetSdk = 37
+    // Increment for each new Obtainium release
     versionCode = 1
-    versionName = "1.0"
+    versionName = "1.0-beta"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
