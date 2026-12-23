@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 
 /**
  * Draws a true Gaussian-blurred optical glow line behind a crisp core line.
- * Works smoothly across Dark, AMOLED, and Light surfaces.
+ * Works smoothly across Dark and Light surfaces.
  */
 fun DrawScope.drawGlowingLine(
     color: Color,

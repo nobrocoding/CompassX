@@ -1,17 +1,11 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,10 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -95,27 +87,7 @@ fun HeaderActionButtons(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left button: Settings gear (Calibration & Haptics)
-        Surface(
-            shape = CircleShape,
-            color = colors.cardHigh,
-            border = if (colors.highContrast) BorderStroke(1.dp, colors.outlineSubtle) else null,
-            modifier = Modifier.testTag("calibration_button"),
-        ) {
-            IconButton(
-                onClick = onOpenCalibration,
-                colors = IconButtonDefaults.iconButtonColors(
-                    contentColor = colors.onCanvas,
-                ),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.cd_calibration_haptics),
-                    modifier = Modifier.size(21.dp),
-                )
-            }
-        }
-        // Right button: Sliders (Theme Studio)
+        // Left button: Sliders (Theme Studio)
         Surface(
             shape = CircleShape,
             color = colors.cardHigh,
@@ -131,6 +103,26 @@ fun HeaderActionButtons(
                 Icon(
                     imageVector = Icons.Rounded.Tune,
                     contentDescription = stringResource(R.string.cd_theme_studio),
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+        }
+        // Right button: Settings gear (Calibration & Haptics)
+        Surface(
+            shape = CircleShape,
+            color = colors.cardHigh,
+            border = if (colors.highContrast) BorderStroke(1.dp, colors.outlineSubtle) else null,
+            modifier = Modifier.testTag("calibration_button"),
+        ) {
+            IconButton(
+                onClick = onOpenCalibration,
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = colors.onCanvas,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.cd_calibration_haptics),
                     modifier = Modifier.size(21.dp),
                 )
             }
@@ -219,30 +211,22 @@ fun <T> ConnectedSegmentGroup(
 }
 
 /**
- * Floating Instrument Pill Navigation:
- * - Map Mode OFF: 2 tabs (Compass | Level)
- * - Map Mode ON: smoothly expands via M3 Expressive spring to 4 tabs (Compass | Level | Map | Track)
+ * Floating Instrument Pill Navigation with 2 classic tabs: Compass | Level.
  * Respects system navigation bar insets for gesture pill & 3-button nav safety.
  */
 @Composable
 fun BottomInstrumentPillNav(
     activeTab: InstrumentTab,
-    mapModeEnabled: Boolean,
     onSelectTab: (InstrumentTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = AzimuthTheme.colors
-    val tabSpacing by animateDpAsState(
-        targetValue = if (mapModeEnabled) 2.dp else 4.dp,
-        animationSpec = ExpressiveDpSpring,
-        label = "nav_tab_spacing",
-    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 16.dp, top = 8.dp, start = 12.dp, end = 12.dp),
+            .padding(bottom = 16.dp, top = 8.dp, start = 16.dp, end = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -250,25 +234,17 @@ fun BottomInstrumentPillNav(
             color = colors.cardHighest,
             border = BorderStroke(1.dp, colors.outlineSubtle.copy(alpha = if (colors.highContrast) 1f else 0.7f)),
             shadowElevation = if (colors.isDark) 0.dp else 6.dp,
-            modifier = Modifier
-                .animateContentSize(
-                    animationSpec = spring(
-                        stiffness = 290f,
-                        dampingRatio = 0.82f,
-                    ),
-                )
-                .testTag("bottom_pill_nav"),
+            modifier = Modifier.testTag("bottom_pill_nav"),
         ) {
             Row(
                 modifier = Modifier.padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(tabSpacing),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 InstrumentNavPill(
                     label = stringResource(R.string.nav_compass),
                     icon = Icons.Outlined.Explore,
                     selected = activeTab == InstrumentTab.COMPASS,
-                    compact = mapModeEnabled,
                     onClick = { onSelectTab(InstrumentTab.COMPASS) },
                     modifier = Modifier.testTag("tab_compass"),
                 )
@@ -276,43 +252,9 @@ fun BottomInstrumentPillNav(
                     label = stringResource(R.string.nav_level),
                     icon = Icons.Rounded.GraphicEq,
                     selected = activeTab == InstrumentTab.LEVEL,
-                    compact = mapModeEnabled,
                     onClick = { onSelectTab(InstrumentTab.LEVEL) },
                     modifier = Modifier.testTag("tab_level"),
                 )
-                AnimatedVisibility(
-                    visible = mapModeEnabled,
-                    enter = fadeIn(tween(220)) + expandHorizontally(
-                        animationSpec = spring(stiffness = 290f, dampingRatio = 0.82f),
-                        expandFrom = Alignment.Start,
-                    ),
-                    exit = fadeOut(tween(150)) + shrinkHorizontally(
-                        animationSpec = spring(stiffness = 320f, dampingRatio = 0.88f),
-                        shrinkTowards = Alignment.Start,
-                    ),
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(tabSpacing),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        InstrumentNavPill(
-                            label = stringResource(R.string.nav_map),
-                            icon = Icons.Outlined.Map,
-                            selected = activeTab == InstrumentTab.MAP,
-                            compact = true,
-                            onClick = { onSelectTab(InstrumentTab.MAP) },
-                            modifier = Modifier.testTag("tab_map"),
-                        )
-                        InstrumentNavPill(
-                            label = stringResource(R.string.nav_track),
-                            icon = Icons.Rounded.NearMe,
-                            selected = activeTab == InstrumentTab.TRACK,
-                            compact = true,
-                            onClick = { onSelectTab(InstrumentTab.TRACK) },
-                            modifier = Modifier.testTag("tab_track"),
-                        )
-                    }
-                }
             }
         }
     }
@@ -323,7 +265,6 @@ private fun InstrumentNavPill(
     label: String,
     icon: ImageVector,
     selected: Boolean,
-    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -343,21 +284,6 @@ private fun InstrumentNavPill(
         animationSpec = ExpressiveColorSpring,
         label = "nav_border",
     )
-    val horizontalPadding by animateDpAsState(
-        targetValue = if (compact) 11.dp else 22.dp,
-        animationSpec = ExpressiveDpSpring,
-        label = "nav_padding",
-    )
-    val iconSize by animateDpAsState(
-        targetValue = if (compact) 16.dp else 20.dp,
-        animationSpec = ExpressiveDpSpring,
-        label = "nav_icon_size",
-    )
-    val iconGap by animateDpAsState(
-        targetValue = if (compact) 4.dp else 8.dp,
-        animationSpec = ExpressiveDpSpring,
-        label = "nav_icon_gap",
-    )
 
     Row(
         modifier = modifier
@@ -371,7 +297,7 @@ private fun InstrumentNavPill(
                 indication = ripple(bounded = true),
                 onClick = onClick,
             )
-            .padding(horizontal = horizontalPadding),
+            .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -379,13 +305,13 @@ private fun InstrumentNavPill(
             imageVector = icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(iconSize),
+            modifier = Modifier.size(20.dp),
         )
-        Spacer(Modifier.width(iconGap))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = if (compact) 12.sp else 14.sp,
+                fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             ),
             color = contentColor,

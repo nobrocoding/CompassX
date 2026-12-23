@@ -1,6 +1,7 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BezelTickInterval
@@ -12,30 +13,21 @@ import com.example.data.InstrumentPreferences
 import com.example.data.InstrumentTab
 import com.example.data.InstrumentUiState
 import com.example.data.LevelMode
-import com.example.data.MapExportFormat
-import com.example.data.OfflineDownloadState
-import com.example.data.PersistedTrackState
-import com.example.data.SearchedPlace
-import com.example.data.TrackPersistence
-import com.example.data.TrackPoint
-import com.example.data.TrackStatus
 import com.example.data.applyCardinalSnap
 import com.example.data.normalizeAngle
-import com.example.map.MapExportEngine
-import com.example.map.OsmTileManager
-import com.example.map.TrackRecorder
 import com.example.sensors.HapticEngine
 import com.example.sensors.InstrumentSensorManager
 import com.example.ui.theme.InstrumentPalette
 import com.example.ui.theme.SurfaceMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
@@ -45,9 +37,6 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     private val prefs = InstrumentPreferences(application)
     private val sensorManager = InstrumentSensorManager(application)
     private val haptics = HapticEngine(application)
-    private val trackPersistence = TrackPersistence(application)
-    private val trackRecorder = TrackRecorder()
-    val tileManager = OsmTileManager(application)
 
     private val _uiState = MutableStateFlow(InstrumentUiState())
     val uiState: StateFlow<InstrumentUiState> = _uiState.asStateFlow()
@@ -57,36 +46,30 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     private var wasLevel2D = false
     private var wasLevel1D = false
     private var bannerJob: Job? = null
-    private var searchJob: Job? = null
-    private var trackTimerJob: Job? = null
-    private var offlineDownloadJob: Job? = null
-    private var lastRealTrackFixMs = 0L
-    private var demoStepIndex = 0
-    private var hasSeededMapCenter = false
 
     init {
+        purgeLegacyMapArtifacts(application)
         observePreferences()
         observeSensors()
         observeLocation()
-        restorePersistedTrackAndCache()
     }
 
-    private fun restorePersistedTrackAndCache() {
-        viewModelScope.launch {
-            val saved = trackPersistence.load()
-            val (tileCount, tileBytes) = tileManager.getCacheStats()
-            _uiState.update { cur ->
-                cur.copy(
-                    trackStatus = saved.status,
-                    trackPoints = saved.points,
-                    trackDistanceMeters = saved.distanceMeters,
-                    trackDurationSeconds = saved.durationSeconds,
-                    trackElevationGainMeters = saved.elevationGainMeters,
-                    isTrackSimulated = saved.isSimulated,
-                    cachedTileCount = tileCount,
-                    cachedTileBytes = tileBytes,
-                )
+    /**
+     * One-time cleanup removing leftover map tile caches, exported files, saved API keys,
+     * track storage, and usage counters from previous builds.
+     */
+    private fun purgeLegacyMapArtifacts(app: Application) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { prefs.clearLegacyMapData() }
+            runCatching {
+                listOf("compassx_secure_map_keys", "compassx_map_usage", "compassx_track_store")
+                    .forEach { name ->
+                        app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply()
+                    }
             }
+            runCatching { File(app.filesDir, "osm_tiles").deleteRecursively() }
+            runCatching { File(app.filesDir, "exports").deleteRecursively() }
+            runCatching { File(app.cacheDir, "exports").deleteRecursively() }
         }
     }
 
@@ -94,13 +77,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             prefs.preferencesFlow.collect { stored ->
                 _uiState.update { cur ->
-                    val safeTab = if (!stored.mapModeEnabled && (cur.activeTab == InstrumentTab.MAP || cur.activeTab == InstrumentTab.TRACK)) {
-                        InstrumentTab.COMPASS
-                    } else {
-                        cur.activeTab
-                    }
                     cur.copy(
-                        activeTab = safeTab,
                         surfaceMode = stored.surfaceMode,
                         palette = stored.palette,
                         highContrast = stored.highContrast,
@@ -113,7 +90,6 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
                         rollZeroOffset = stored.rollZeroOffset,
                         pitchZeroOffset = stored.pitchZeroOffset,
                         autoLevelMode = stored.autoLevelMode,
-                        mapModeEnabled = stored.mapModeEnabled,
                     )
                 }
             }
@@ -166,7 +142,6 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             sensorManager.locationFlow.collect { loc ->
                 if (loc == null) return@collect
-                var recordedSnapshot: PersistedTrackState? = null
                 _uiState.update { cur ->
                     if (cur.locationPermissionDenied) return@update cur
                     val useTrue = cur.trueNorthRequested
@@ -175,39 +150,9 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
                         trueNorthActive = useTrue,
                         declination = loc.declinationDegrees,
                     )
-                    val shouldRecenter = !hasSeededMapCenter || cur.mapFollowUser
-                    hasSeededMapCenter = true
-
-                    // Append real GPS breadcrumb when recording
-                    var trackState = PersistedTrackState(
-                        status = cur.trackStatus,
-                        points = cur.trackPoints,
-                        distanceMeters = cur.trackDistanceMeters,
-                        durationSeconds = cur.trackDurationSeconds,
-                        elevationGainMeters = cur.trackElevationGainMeters,
-                        isSimulated = cur.isTrackSimulated,
-                    )
-                    if (cur.trackStatus == TrackStatus.RECORDING && !cur.isTrackSimulated) {
-                        val candidate = TrackPoint(
-                            latitude = loc.latitude,
-                            longitude = loc.longitude,
-                            altitudeMeters = loc.altitudeMeters,
-                            accuracyMeters = loc.horizontalAccuracyMeters ?: 50f,
-                            timestampMs = loc.timestampMs,
-                        )
-                        val updated = trackRecorder.appendFilteredPoint(trackState, candidate, isSimulated = false)
-                        if (updated.points.size != trackState.points.size) {
-                            lastRealTrackFixMs = System.currentTimeMillis()
-                            trackState = updated
-                            recordedSnapshot = updated
-                        }
-                    }
-
                     cur.copy(
                         latitude = loc.latitude,
                         longitude = loc.longitude,
-                        mapCenterLat = if (shouldRecenter) loc.latitude else cur.mapCenterLat,
-                        mapCenterLon = if (shouldRecenter) loc.longitude else cur.mapCenterLon,
                         elevationMeters = loc.altitudeMeters ?: cur.elevationMeters,
                         hasElevation = loc.hasAltitude,
                         elevationSignalQuality = loc.elevationQuality,
@@ -219,12 +164,8 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
                         hasRealLocation = true,
                         trueNorthActive = useTrue,
                         headingDegrees = effectiveHeading,
-                        trackPoints = trackState.points,
-                        trackDistanceMeters = trackState.distanceMeters,
-                        trackElevationGainMeters = trackState.elevationGainMeters,
                     )
                 }
-                recordedSnapshot?.let { snap -> viewModelScope.launch { trackPersistence.save(snap) } }
             }
         }
     }
@@ -416,285 +357,12 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     // Sheets
     fun setShowThemeStudio(show: Boolean) {
         if (show) haptics.playTick(_uiState.value.hapticIntensity)
-        _uiState.update { it.copy(showThemeStudio = show, showHapticsSheet = false, showExportSheet = false, showOfflineAreaSheet = false) }
+        _uiState.update { it.copy(showThemeStudio = show, showHapticsSheet = false) }
     }
 
     fun setShowHapticsSheet(show: Boolean) {
         if (show) haptics.playTick(_uiState.value.hapticIntensity)
-        _uiState.update { it.copy(showHapticsSheet = show, showThemeStudio = false, showExportSheet = false, showOfflineAreaSheet = false) }
-    }
-
-    fun setShowExportSheet(show: Boolean) {
-        if (show) haptics.playTick(_uiState.value.hapticIntensity)
-        _uiState.update { it.copy(showExportSheet = show, showThemeStudio = false, showHapticsSheet = false, showOfflineAreaSheet = false) }
-    }
-
-    fun setShowOfflineAreaSheet(show: Boolean) {
-        if (show) {
-            haptics.playTick(_uiState.value.hapticIntensity)
-            refreshCacheStats()
-        }
-        _uiState.update { it.copy(showOfflineAreaSheet = show, showThemeStudio = false, showHapticsSheet = false, showExportSheet = false) }
-    }
-
-    // Map Mode toggle
-    fun setMapModeEnabled(enabled: Boolean) {
-        haptics.playTick(_uiState.value.hapticIntensity)
-        _uiState.update { cur ->
-            val nextTab = if (!enabled && (cur.activeTab == InstrumentTab.MAP || cur.activeTab == InstrumentTab.TRACK)) {
-                InstrumentTab.COMPASS
-            } else cur.activeTab
-            cur.copy(mapModeEnabled = enabled, activeTab = nextTab)
-        }
-        viewModelScope.launch { prefs.setMapModeEnabled(enabled) }
-    }
-
-    // Map View controls
-    fun panMapTo(lat: Double, lon: Double) {
-        _uiState.update { it.copy(mapCenterLat = lat.coerceIn(-85.0, 85.0), mapCenterLon = ((lon + 540.0) % 360.0) - 180.0, mapFollowUser = false) }
-    }
-
-    fun setMapZoom(zoom: Int) {
-        _uiState.update { it.copy(mapZoom = zoom.coerceIn(OsmTileManager.MIN_ZOOM, OsmTileManager.MAX_ZOOM)) }
-    }
-
-    fun locateUserOnMap() {
-        val cur = _uiState.value
-        haptics.playTick(cur.hapticIntensity)
-        _uiState.update { it.copy(mapCenterLat = cur.latitude, mapCenterLon = cur.longitude, mapFollowUser = true, mapZoom = cur.mapZoom.coerceAtLeast(15)) }
-    }
-
-    fun onMapSearchQueryChanged(query: String) {
-        _uiState.update { it.copy(mapSearchQuery = query, mapSearchError = null) }
-        searchJob?.cancel()
-        if (query.trim().isEmpty()) {
-            _uiState.update { it.copy(mapSearchResults = emptyList(), mapSearching = false, mapSearchError = null) }
-            return
-        }
-        searchJob = viewModelScope.launch {
-            _uiState.update { it.copy(mapSearching = true) }
-            // >= 700ms debounce to stay strictly polite to free Nominatim API
-            val instantCoords = OsmTileManager.parseRawCoordinates(query)
-            if (instantCoords == null) delay(700L)
-            val result = tileManager.searchPlaces(query)
-            result.onSuccess { list ->
-                _uiState.update { it.copy(mapSearchResults = list, mapSearching = false, mapSearchError = if (list.isEmpty()) "No matches found" else null) }
-            }.onFailure { err ->
-                _uiState.update { it.copy(mapSearchResults = emptyList(), mapSearching = false, mapSearchError = err.message ?: "Search unavailable") }
-            }
-        }
-    }
-
-    fun selectSearchedPlace(place: SearchedPlace) {
-        haptics.playTick(_uiState.value.hapticIntensity)
-        _uiState.update {
-            it.copy(
-                searchedPlace = place,
-                mapCenterLat = place.latitude,
-                mapCenterLon = place.longitude,
-                mapFollowUser = false,
-                mapZoom = it.mapZoom.coerceAtLeast(15),
-                mapSearchResults = emptyList(),
-                mapSearchQuery = place.name,
-                mapSearchError = null,
-            )
-        }
-    }
-
-    fun clearSearch() {
-        searchJob?.cancel()
-        _uiState.update { it.copy(mapSearchQuery = "", mapSearchResults = emptyList(), mapSearching = false, mapSearchError = null, searchedPlace = null) }
-    }
-
-    // Offline Map Area Download
-    fun setOfflineRadiusKm(km: Int) {
-        _uiState.update { it.copy(offlineRadiusKm = km.coerceIn(1, 4), offlineDownloadState = OfflineDownloadState.Idle) }
-    }
-
-    fun startOfflineAreaDownload() {
-        val cur = _uiState.value
-        if (cur.offlineDownloadState is OfflineDownloadState.Downloading) return
-        offlineDownloadJob?.cancel()
-        offlineDownloadJob = viewModelScope.launch {
-            val planned = tileManager.planOfflineTiles(cur.mapCenterLat, cur.mapCenterLon, cur.offlineRadiusKm)
-            _uiState.update { it.copy(offlineDownloadState = OfflineDownloadState.Downloading(0, planned.size)) }
-            val result = tileManager.downloadOfflineArea(cur.mapCenterLat, cur.mapCenterLon, cur.offlineRadiusKm) { done, total ->
-                _uiState.update { it.copy(offlineDownloadState = OfflineDownloadState.Downloading(done, total)) }
-            }
-            val (count, bytes) = tileManager.getCacheStats()
-            result.onSuccess { okCount ->
-                _uiState.update {
-                    it.copy(
-                        cachedTileCount = count,
-                        cachedTileBytes = bytes,
-                        offlineDownloadState = OfflineDownloadState.Completed(okCount),
-                    )
-                }
-                showTemporaryBanner("Saved $okCount map tiles offline")
-            }.onFailure { err ->
-                _uiState.update {
-                    it.copy(
-                        cachedTileCount = count,
-                        cachedTileBytes = bytes,
-                        offlineDownloadState = OfflineDownloadState.Error(err.message ?: "Download failed"),
-                    )
-                }
-            }
-        }
-    }
-
-    fun clearOfflineTileCache() {
-        viewModelScope.launch {
-            offlineDownloadJob?.cancel()
-            tileManager.clearCache()
-            _uiState.update { it.copy(cachedTileCount = 0, cachedTileBytes = 0L, offlineDownloadState = OfflineDownloadState.Idle) }
-            showTemporaryBanner("Offline map cache cleared")
-        }
-    }
-
-    fun refreshCacheStats() {
-        viewModelScope.launch {
-            val (count, bytes) = tileManager.getCacheStats()
-            _uiState.update { it.copy(cachedTileCount = count, cachedTileBytes = bytes) }
-        }
-    }
-
-    fun exportMap(format: MapExportFormat) {
-        val cur = _uiState.value
-        if (cur.exportInProgress) return
-        haptics.playTick(cur.hapticIntensity)
-        viewModelScope.launch {
-            _uiState.update { it.copy(exportInProgress = true) }
-            val result = MapExportEngine.exportAndShare(getApplication(), cur, tileManager, format)
-            _uiState.update { it.copy(exportInProgress = false, showExportSheet = false) }
-            result.onSuccess { name ->
-                showTemporaryBanner("Exported $name")
-            }.onFailure {
-                showTemporaryBanner("Export failed — please try again")
-            }
-        }
-    }
-
-    // GPS Backtrack Recording (single coroutine timer, zero duplicate intervals)
-    fun startTracking() {
-        val cur = _uiState.value
-        if (cur.trackStatus == TrackStatus.RECORDING) return
-        haptics.playBearingLock(cur.hapticIntensity)
-        demoStepIndex = 0
-        lastRealTrackFixMs = if (cur.hasRealLocation) System.currentTimeMillis() else 0L
-        val useDemo = !cur.hasRealLocation
-        val seedPoint = TrackPoint(
-            latitude = cur.latitude,
-            longitude = cur.longitude,
-            altitudeMeters = if (cur.hasElevation) cur.elevationMeters else 42.0,
-            accuracyMeters = if (useDemo) 6f else (cur.horizontalAccuracyMeters ?: 12f),
-        )
-        val initialPoints = if (cur.trackPoints.isEmpty()) listOf(seedPoint) else cur.trackPoints
-        _uiState.update {
-            it.copy(
-                trackStatus = TrackStatus.RECORDING,
-                trackPoints = initialPoints,
-                isTrackSimulated = useDemo || cur.isTrackSimulated,
-            )
-        }
-        persistCurrentTrack()
-        startSingleTrackTimer()
-    }
-
-    fun pauseTracking() {
-        val cur = _uiState.value
-        if (cur.trackStatus != TrackStatus.RECORDING) return
-        haptics.playTick(cur.hapticIntensity)
-        trackTimerJob?.cancel()
-        trackTimerJob = null
-        _uiState.update { it.copy(trackStatus = TrackStatus.PAUSED) }
-        persistCurrentTrack()
-    }
-
-    fun resumeTracking() {
-        val cur = _uiState.value
-        if (cur.trackStatus != TrackStatus.PAUSED) return
-        haptics.playTick(cur.hapticIntensity)
-        _uiState.update { it.copy(trackStatus = TrackStatus.RECORDING) }
-        persistCurrentTrack()
-        startSingleTrackTimer()
-    }
-
-    fun deleteTrack() {
-        haptics.playTick(_uiState.value.hapticIntensity)
-        trackTimerJob?.cancel()
-        trackTimerJob = null
-        demoStepIndex = 0
-        _uiState.update {
-            it.copy(
-                trackStatus = TrackStatus.IDLE,
-                trackPoints = emptyList(),
-                trackDistanceMeters = 0.0,
-                trackDurationSeconds = 0L,
-                trackElevationGainMeters = 0.0,
-                isTrackSimulated = false,
-            )
-        }
-        viewModelScope.launch { trackPersistence.clear() }
-        showTemporaryBanner("Track cleared")
-    }
-
-    private fun startSingleTrackTimer() {
-        trackTimerJob?.cancel()
-        trackTimerJob = viewModelScope.launch {
-            while (isActive) {
-                delay(1000L)
-                var snapshotToSave: PersistedTrackState? = null
-                _uiState.update { cur ->
-                    if (cur.trackStatus != TrackStatus.RECORDING) return@update cur
-                    val nextDuration = cur.trackDurationSeconds + 1L
-                    var nextState = PersistedTrackState(
-                        status = cur.trackStatus,
-                        points = cur.trackPoints,
-                        distanceMeters = cur.trackDistanceMeters,
-                        durationSeconds = nextDuration,
-                        elevationGainMeters = cur.trackElevationGainMeters,
-                        isSimulated = cur.isTrackSimulated,
-                    )
-                    // Simulate smooth desktop/emulator demo movement only when no real GPS is active
-                    if (cur.isTrackSimulated && nextDuration % 2L == 0L && cur.trackPoints.isNotEmpty()) {
-                        val last = cur.trackPoints.last()
-                        val demoPt = trackRecorder.nextDemoPoint(
-                            last.latitude,
-                            last.longitude,
-                            last.altitudeMeters ?: 42.0,
-                            demoStepIndex++,
-                        )
-                        nextState = trackRecorder.appendFilteredPoint(nextState, demoPt, isSimulated = true)
-                        snapshotToSave = nextState
-                    } else if (nextDuration % 10L == 0L) {
-                        snapshotToSave = nextState
-                    }
-                    cur.copy(
-                        trackDurationSeconds = nextDuration,
-                        trackPoints = nextState.points,
-                        trackDistanceMeters = nextState.distanceMeters,
-                        trackElevationGainMeters = nextState.elevationGainMeters,
-                        latitude = if (cur.isTrackSimulated && nextState.points.isNotEmpty()) nextState.points.last().latitude else cur.latitude,
-                        longitude = if (cur.isTrackSimulated && nextState.points.isNotEmpty()) nextState.points.last().longitude else cur.longitude,
-                    )
-                }
-                snapshotToSave?.let { snap -> viewModelScope.launch { trackPersistence.save(snap) } }
-            }
-        }
-    }
-
-    private fun persistCurrentTrack() {
-        val cur = _uiState.value
-        val snap = PersistedTrackState(
-            status = cur.trackStatus,
-            points = cur.trackPoints,
-            distanceMeters = cur.trackDistanceMeters,
-            durationSeconds = cur.trackDurationSeconds,
-            elevationGainMeters = cur.trackElevationGainMeters,
-            isSimulated = cur.isTrackSimulated,
-        )
-        viewModelScope.launch { trackPersistence.save(snap) }
+        _uiState.update { it.copy(showHapticsSheet = show, showThemeStudio = false) }
     }
 
     // Theme Studio actions
@@ -807,9 +475,6 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
 
     override fun onCleared() {
         super.onCleared()
-        trackTimerJob?.cancel()
-        offlineDownloadJob?.cancel()
-        searchJob?.cancel()
         sensorManager.stopSensors()
         sensorManager.stopLocationUpdates()
     }

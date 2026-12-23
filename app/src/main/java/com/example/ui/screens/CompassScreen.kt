@@ -110,7 +110,7 @@ fun CompassScreen(
     ) {
         Spacer(Modifier.height(8.dp))
 
-        // Top Bar: True North chip (left) | Settings gear + Sliders (right)
+        // Top Bar: True North chip (left) | Theme Studio + Settings (right)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

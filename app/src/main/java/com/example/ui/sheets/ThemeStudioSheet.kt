@@ -21,10 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -50,13 +47,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.InstrumentUiState
-import com.example.map.OsmTileManager
 import com.example.ui.components.ConnectedSegmentGroup
 import com.example.ui.components.ExpressiveColorSpring
 import com.example.ui.theme.AzimuthTheme
 import com.example.ui.theme.InstrumentPalette
 import com.example.ui.theme.RedHatDisplayFamily
-import com.example.ui.theme.RedHatMonoFamily
 import com.example.ui.theme.SurfaceMode
 
 @Composable
@@ -66,8 +61,7 @@ fun ThemeStudioSheet(
     onSelectSurfaceMode: (SurfaceMode) -> Unit,
     onSelectPalette: (InstrumentPalette) -> Unit,
     onToggleDynamicColor: () -> Unit,
-    onToggleMapMode: (Boolean) -> Unit,
-    onOpenOfflineArea: () -> Unit,
+    onToggleHighContrast: (Boolean) -> Unit,
 ) {
     val colors = AzimuthTheme.colors
 
@@ -119,7 +113,7 @@ fun ThemeStudioSheet(
 
         Spacer(Modifier.height(20.dp))
 
-        // Surface Mode Connected Group (System / Light / Dark / AMOLED)
+        // Surface Mode Connected Group (System / Light / Dark)
         Text(
             text = stringResource(R.string.surface_mode_label),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -227,125 +221,56 @@ fun ThemeStudioSheet(
 
         Spacer(Modifier.height(18.dp))
 
-        // Map & Offline Area Card
+        // High Contrast Toggle Card
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = colors.cardHigh,
             border = BorderStroke(
                 width = 1.dp,
-                color = if (state.mapModeEnabled) colors.accent.copy(alpha = 0.45f) else colors.outlineSubtle.copy(alpha = 0.35f),
+                color = if (state.highContrast) colors.accent.copy(alpha = 0.5f) else colors.outlineSubtle.copy(alpha = 0.35f),
             ),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            role = Role.Switch,
-                            onClick = { onToggleMapMode(!state.mapModeEnabled) },
-                        )
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .testTag("theme_studio_map_mode_toggle"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.map_mode_title),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.onCanvas,
-                        )
-                        Text(
-                            text = stringResource(
-                                if (state.mapModeEnabled) R.string.map_mode_subtitle_on else R.string.map_mode_subtitle_off,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onCanvasMuted,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = state.mapModeEnabled,
-                        onCheckedChange = onToggleMapMode,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.onAccent,
-                            checkedTrackColor = colors.accent,
-                            uncheckedThumbColor = colors.onCanvasMuted,
-                            uncheckedTrackColor = colors.cardHighest,
-                        ),
-                    )
-                }
-
-                HorizontalDivider(
-                    color = colors.outlineSubtle.copy(alpha = 0.3f),
-                    modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(
+                    role = Role.Switch,
+                    onClick = { onToggleHighContrast(!state.highContrast) },
                 )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            role = Role.Button,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = true),
-                            onClick = onOpenOfflineArea,
-                        )
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .testTag("theme_studio_offline_area_button"),
-                    verticalAlignment = Alignment.CenterVertically,
+                .testTag("high_contrast_toggle"),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(colors.accentSoft),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CloudDownload,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.offline_area_row_title),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                            ),
-                            color = colors.onCanvas,
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.offline_cache_stats_fmt,
-                                state.cachedTileCount,
-                                OsmTileManager.formatCacheSize(state.cachedTileBytes),
-                            ),
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = RedHatMonoFamily,
-                                fontSize = 11.sp,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = colors.onCanvasMuted,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = colors.onCanvasMuted,
-                        modifier = Modifier.size(20.dp),
+                    Text(
+                        text = stringResource(R.string.high_contrast_title),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.onCanvas,
+                    )
+                    Text(
+                        text = stringResource(R.string.high_contrast_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onCanvasMuted,
                     )
                 }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = state.highContrast,
+                    onCheckedChange = onToggleHighContrast,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        uncheckedThumbColor = colors.onCanvasMuted,
+                        uncheckedTrackColor = colors.cardHighest,
+                    ),
+                )
             }
         }
     }

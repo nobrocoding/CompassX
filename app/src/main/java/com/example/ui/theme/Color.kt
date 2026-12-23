@@ -12,17 +12,10 @@ val SuccessGreen = Color(0xFF22C55E)
 val WarningAmber = Color(0xFFF59E0B)
 val ErrorRed = Color(0xFFEF4444)
 
-// Core AMOLED Surfaces
-val AmoledSurface = Color(0xFF000000)
-val AmoledContainerLow = Color(0xFF0A0A0C)
-val AmoledContainerHigh = Color(0xFF141417)
-val AmoledContainerHighest = Color(0xFF1E1E22)
-
 enum class SurfaceMode(val label: String) {
     SYSTEM("System"),
     LIGHT("Light"),
     DARK("Dark"),
-    AMOLED("AMOLED"),
 }
 
 enum class InstrumentPalette(
@@ -100,18 +93,16 @@ data class InstrumentExtendedColors(
 fun buildPaletteColors(
     palette: InstrumentPalette,
     isDark: Boolean,
-    isAmoled: Boolean,
     highContrast: Boolean,
 ): Pair<ColorScheme, InstrumentExtendedColors> {
     if (!isDark) {
         return buildLightPalette(palette, highContrast)
     }
-    return buildDarkPalette(palette, isAmoled, highContrast)
+    return buildDarkPalette(palette, highContrast)
 }
 
 private fun buildDarkPalette(
     palette: InstrumentPalette,
-    isAmoled: Boolean,
     highContrast: Boolean,
 ): Pair<ColorScheme, InstrumentExtendedColors> {
     val baseSurface: Color
@@ -214,10 +205,10 @@ private fun buildDarkPalette(
         }
     }
 
-    val canvas = if (isAmoled) AmoledSurface else baseSurface
-    val cardLow = if (isAmoled) AmoledContainerLow else baseLow
-    val cardHigh = if (isAmoled) AmoledContainerHigh else baseHigh
-    val cardHighest = if (isAmoled) AmoledContainerHighest else baseHighest
+    val canvas = baseSurface
+    val cardLow = baseLow
+    val cardHigh = baseHigh
+    val cardHighest = baseHighest
     val finalOnSurface = if (highContrast) Color.White else onSurface
     val finalMuted = if (highContrast) onSurface.copy(alpha = 0.88f) else onSurfaceVariant
     val finalOutline = if (highContrast) finalOnSurface.copy(alpha = 0.52f) else outlineVariant
@@ -239,7 +230,7 @@ private fun buildDarkPalette(
         onSurface = finalOnSurface,
         surfaceVariant = cardHigh,
         onSurfaceVariant = finalMuted,
-        surfaceContainerLowest = if (isAmoled) Color.Black else canvas,
+        surfaceContainerLowest = canvas,
         surfaceContainerLow = cardLow,
         surfaceContainer = cardLow,
         surfaceContainerHigh = cardHigh,

@@ -30,7 +30,6 @@ data class StoredPreferences(
     val rollZeroOffset: Float = 0f,
     val pitchZeroOffset: Float = 0f,
     val autoLevelMode: Boolean = false,
-    val mapModeEnabled: Boolean = false,
 )
 
 class InstrumentPreferences(private val context: Context) {
@@ -48,12 +47,16 @@ class InstrumentPreferences(private val context: Context) {
         val ROLL_OFFSET = floatPreferencesKey("roll_zero_offset")
         val PITCH_OFFSET = floatPreferencesKey("pitch_zero_offset")
         val AUTO_LEVEL_MODE = booleanPreferencesKey("auto_level_mode")
-        val MAP_MODE_ENABLED = booleanPreferencesKey("map_mode_enabled")
+
+        // Legacy removed keys purged once on startup
+        val LEGACY_MAP_MODE = booleanPreferencesKey("map_mode_enabled")
+        val LEGACY_MAP_PROVIDER = stringPreferencesKey("map_provider")
+        val LEGACY_CUSTOM_TILE_URL = stringPreferencesKey("custom_tile_url")
     }
 
     val preferencesFlow: Flow<StoredPreferences> = context.instrumentDataStore.data.map { prefs ->
         StoredPreferences(
-            surfaceMode = prefs[Keys.SURFACE_MODE].toEnumOrDefault(SurfaceMode.DARK),
+            surfaceMode = parseSurfaceMode(prefs[Keys.SURFACE_MODE]),
             palette = prefs[Keys.PALETTE].toEnumOrDefault(InstrumentPalette.VERMILION),
             highContrast = prefs[Keys.HIGH_CONTRAST] ?: false,
             useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
@@ -65,8 +68,18 @@ class InstrumentPreferences(private val context: Context) {
             rollZeroOffset = prefs[Keys.ROLL_OFFSET] ?: 0f,
             pitchZeroOffset = prefs[Keys.PITCH_OFFSET] ?: 0f,
             autoLevelMode = prefs[Keys.AUTO_LEVEL_MODE] ?: false,
-            mapModeEnabled = prefs[Keys.MAP_MODE_ENABLED] ?: false,
         )
+    }
+
+    suspend fun clearLegacyMapData() {
+        context.instrumentDataStore.edit { prefs ->
+            prefs.remove(Keys.LEGACY_MAP_MODE)
+            prefs.remove(Keys.LEGACY_MAP_PROVIDER)
+            prefs.remove(Keys.LEGACY_CUSTOM_TILE_URL)
+            if (prefs[Keys.SURFACE_MODE].equals("AMOLED", ignoreCase = true)) {
+                prefs[Keys.SURFACE_MODE] = SurfaceMode.DARK.name
+            }
+        }
     }
 
     suspend fun setSurfaceMode(mode: SurfaceMode) {
@@ -115,10 +128,13 @@ class InstrumentPreferences(private val context: Context) {
     suspend fun setAutoLevelMode(enabled: Boolean) {
         context.instrumentDataStore.edit { it[Keys.AUTO_LEVEL_MODE] = enabled }
     }
+}
 
-    suspend fun setMapModeEnabled(enabled: Boolean) {
-        context.instrumentDataStore.edit { it[Keys.MAP_MODE_ENABLED] = enabled }
+private fun parseSurfaceMode(raw: String?): SurfaceMode {
+    if (raw == null || raw.equals("AMOLED", ignoreCase = true)) {
+        return SurfaceMode.DARK
     }
+    return raw.toEnumOrDefault(SurfaceMode.DARK)
 }
 
 private inline fun <reified T : Enum<T>> String?.toEnumOrDefault(default: T): T {

@@ -15,7 +15,6 @@ val LocalInstrumentColors = staticCompositionLocalOf {
     buildPaletteColors(
         palette = InstrumentPalette.VERMILION,
         isDark = true,
-        isAmoled = false,
         highContrast = false,
     ).second
 }
@@ -37,24 +36,12 @@ fun AzimuthAppTheme(
     val isDark = when (surfaceMode) {
         SurfaceMode.SYSTEM -> systemDark
         SurfaceMode.LIGHT -> false
-        SurfaceMode.DARK, SurfaceMode.AMOLED -> true
+        SurfaceMode.DARK -> true
     }
-    val isAmoled = surfaceMode == SurfaceMode.AMOLED
 
     val context = LocalContext.current
     val (colorScheme, extColors) = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val baseDyn = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        val dynScheme = if (isAmoled) {
-            baseDyn.copy(
-                background = AmoledSurface,
-                surface = AmoledSurface,
-                surfaceContainerLowest = AmoledSurface,
-                surfaceContainerLow = AmoledContainerLow,
-                surfaceContainer = AmoledContainerLow,
-                surfaceContainerHigh = AmoledContainerHigh,
-                surfaceContainerHighest = AmoledContainerHighest,
-            )
-        } else baseDyn
+        val dynScheme = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         val onCanvas = if (highContrast) {
             if (isDark) Color.White else Color.Black
         } else dynScheme.onSurface
@@ -83,7 +70,6 @@ fun AzimuthAppTheme(
         buildPaletteColors(
             palette = palette,
             isDark = isDark,
-            isAmoled = isAmoled,
             highContrast = highContrast,
         )
     }

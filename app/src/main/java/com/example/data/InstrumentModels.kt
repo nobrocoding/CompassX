@@ -8,8 +8,6 @@ import kotlin.math.abs
 enum class InstrumentTab(val label: String) {
     COMPASS("Compass"),
     LEVEL("Level"),
-    MAP("Map"),
-    TRACK("Track"),
 }
 
 enum class LevelMode(val label: String) {
@@ -55,40 +53,6 @@ enum class ElevationSignalQuality {
     GOOD,
 }
 
-enum class TrackStatus {
-    IDLE,
-    RECORDING,
-    PAUSED,
-}
-
-enum class MapExportFormat(val label: String, val extension: String, val mimeType: String) {
-    PNG("PNG Image", "png", "image/png"),
-    PDF("PDF Reference Sheet", "pdf", "application/pdf"),
-    GEOJSON("GeoJSON Data", "geojson", "application/geo+json"),
-}
-
-data class TrackPoint(
-    val latitude: Double,
-    val longitude: Double,
-    val altitudeMeters: Double? = null,
-    val accuracyMeters: Float = 5f,
-    val timestampMs: Long = System.currentTimeMillis(),
-)
-
-data class SearchedPlace(
-    val name: String,
-    val latitude: Double,
-    val longitude: Double,
-    val subtitle: String = "",
-)
-
-sealed interface OfflineDownloadState {
-    data object Idle : OfflineDownloadState
-    data class Downloading(val completed: Int, val total: Int) : OfflineDownloadState
-    data class Completed(val tileCount: Int) : OfflineDownloadState
-    data class Error(val message: String) : OfflineDownloadState
-}
-
 data class InstrumentUiState(
     // Navigation
     val activeTab: InstrumentTab = InstrumentTab.COMPASS,
@@ -99,36 +63,6 @@ data class InstrumentUiState(
     // Sheets & overlays
     val showThemeStudio: Boolean = false,
     val showHapticsSheet: Boolean = false,
-    val showExportSheet: Boolean = false,
-    val showOfflineAreaSheet: Boolean = false,
-
-    // Map Mode (default OFF = 2 tabs: Compass | Level; ON = 4 tabs: Compass | Level | Map | Track)
-    val mapModeEnabled: Boolean = false,
-
-    // Map View state
-    val mapCenterLat: Double = 37.7749,
-    val mapCenterLon: Double = -122.4194,
-    val mapZoom: Int = 15,
-    val mapFollowUser: Boolean = true,
-    val mapOfflineFallback: Boolean = false,
-    val mapSearchQuery: String = "",
-    val mapSearchResults: List<SearchedPlace> = emptyList(),
-    val mapSearching: Boolean = false,
-    val mapSearchError: String? = null,
-    val searchedPlace: SearchedPlace? = null,
-    val cachedTileCount: Int = 0,
-    val cachedTileBytes: Long = 0L,
-    val offlineRadiusKm: Int = 2,
-    val offlineDownloadState: OfflineDownloadState = OfflineDownloadState.Idle,
-    val exportInProgress: Boolean = false,
-
-    // GPS Tracking & Backtrack state
-    val trackStatus: TrackStatus = TrackStatus.IDLE,
-    val trackPoints: List<TrackPoint> = emptyList(),
-    val trackDistanceMeters: Double = 0.0,
-    val trackDurationSeconds: Long = 0L,
-    val trackElevationGainMeters: Double = 0.0,
-    val isTrackSimulated: Boolean = false,
 
     // Theme Studio preferences
     val surfaceMode: SurfaceMode = SurfaceMode.DARK,
