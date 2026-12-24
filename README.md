@@ -91,7 +91,7 @@ Personalize **CompassX** with **3 main surface modes**, **6 built-in instrument 
 
 | Palette | Style | Dark Accent | Dark Canvas | Light Accent | Light Canvas |
 |---|---|---|---|---|---|
-| **OnePlus Vermilion** *(default)* | Precision crimson default | `#D9381E` | `#0E0E11` | `#D9381E` | `#FDF8FD` |
+| **Vermilion** *(default)* | Precision crimson default | `#D9381E` | `#0E0E11` | `#D9381E` | `#FDF8FD` |
 | **Botanical** | Expressive forest lime | `#8CE668` | `#0F1511` | `#1D6B31` | `#F5FAF6` |
 | **Cobalt** | Telemetry cyan blue | `#67E8F9` | `#0F141A` | `#1D4ED8` | `#F5F8FC` |
 | **Terracotta** | Warm burnt clay tone | `#C85228` | `#171210` | `#B83B0A` | `#FCF7F4` |
