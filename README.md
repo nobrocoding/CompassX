@@ -71,7 +71,7 @@ Precision 72-tick compass dial, 2D bullseye & 1D edge inclinometer, tactile hapt
 - **Bezel Tick Interval:** choose tactile detent frequency while turning — `Off`, `1°`, `5°` *(default)*, or `15°`.
 - **Haptic Intensity:** pick `Subtle` (`60 / 8 ms`), `Crisp` (`145 / 14 ms`, *default*), or `Strong` (`235 / 22 ms`).
 - **Live Sensor Diagnostics:** shows auto-calibration status with real-time µT field readings and auto-filtering alerts in high-interference or weak-field environments.
-- **Open Source & Updates:** quick links to the repository, GitHub Releases, and Issues tracker, plus a dynamic version badge (`v1.0-beta`).
+- **Open Source & Updates:** quick links to the repository, GitHub Releases, and Issues tracker, plus a dynamic version badge (`v1.1-beta`).
 
 ### Theme Studio
 
@@ -107,7 +107,7 @@ Personalize **CompassX** with **3 main surface modes**, **6 built-in instrument 
 
 - **Android 7.0 (API 24) or newer** is required (`compileSdk 37`, `targetSdk 37`).
 - Package ID: `com.aistudio.compasslevel.vqrmkx`
-- Current version: `v1.0-beta`
+- Current version: `v1.1-beta`
 
 ## Download
 
