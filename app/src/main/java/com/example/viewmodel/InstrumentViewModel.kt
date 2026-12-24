@@ -2,6 +2,7 @@ package com.example.viewmodel
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BezelTickInterval
@@ -64,7 +65,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
             runCatching {
                 listOf("compassx_secure_map_keys", "compassx_map_usage", "compassx_track_store")
                     .forEach { name ->
-                        app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply()
+                        app.getSharedPreferences(name, Context.MODE_PRIVATE).edit { clear() }
                     }
             }
             runCatching { File(app.filesDir, "osm_tiles").deleteRecursively() }

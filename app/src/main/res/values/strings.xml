@@ -17,21 +17,14 @@
     <string name="cd_edge_level">1D edge inclinometer</string>
     <string name="cd_close_sheet">Close sheet</string>
     <string name="cd_unlock_bearing">Unlock target bearing</string>
-    <string name="cd_toggle_coords_format">Toggle coordinates format</string>
     <string name="cd_copy_coordinates">Copy coordinates</string>
-    <string name="cd_toggle_elevation_unit">Toggle elevation unit</string>
 
     <!-- Compass Screen -->
-    <string name="tap_dial_to_lock">Tap dial to lock target bearing</string>
     <string name="label_coordinates">Coordinates</string>
     <string name="coords_acquiring">Acquiring GPS…</string>
     <string name="coords_permission_needed">Tap to enable location</string>
     <string name="label_elevation">Elevation</string>
     <string name="label_magnetic_field">Magnetic Field</string>
-    <string name="format_dec">DEC</string>
-    <string name="format_dms">DMS</string>
-    <string name="unit_meters">m</string>
-    <string name="unit_feet">ft</string>
     <string name="field_good">Good</string>
     <string name="field_fair">Fair</string>
     <string name="field_interference">High</string>
@@ -40,9 +33,6 @@
     <string name="elevation_low_signal">Low GPS</string>
     <string name="elevation_acquiring">GPS…</string>
     <string name="elevation_no_gps">No GPS</string>
-    <string name="location_denied_fallback">Location unavailable — using Magnetic North</string>
-    <string name="sim_badge">SIM</string>
-    <string name="cd_sim_controls">Toggle simulation controls</string>
 
     <!-- Level Screen -->
     <string name="level_mode_2d">2D Bullseye</string>
@@ -58,9 +48,6 @@
     <string name="theme_studio_title">Theme Studio</string>
     <string name="theme_studio_subtitle">Material 3 Expressive instrument palettes</string>
     <string name="surface_mode_label">Surface Mode</string>
-    <string name="surface_system">System</string>
-    <string name="surface_light">Light</string>
-    <string name="surface_dark">Dark</string>
     <string name="palettes_label">Instrument Palettes</string>
     <string name="use_dynamic_color">Use System Dynamic Color</string>
     <string name="using_dynamic_color">System Dynamic Color Active</string>
@@ -72,14 +59,7 @@
     <string name="haptics_sheet_subtitle">Auto-calibrated sensors · tactile detents</string>
     <string name="haptics_engine_title">Tactile Haptics Engine</string>
     <string name="bezel_tick_interval">Bezel Tick Interval</string>
-    <string name="tick_off">Off</string>
-    <string name="tick_1">1°</string>
-    <string name="tick_5">5°</string>
-    <string name="tick_15">15°</string>
     <string name="haptic_intensity">Haptic Intensity</string>
-    <string name="haptic_subtle">Subtle</string>
-    <string name="haptic_crisp">Crisp</string>
-    <string name="haptic_strong">Strong</string>
     <string name="auto_cal_active_fmt">Auto-Calibrating · %1$d µT</string>
     <string name="auto_cal_interference_fmt">High Field · %1$d µT · Auto-Filtering</string>
     <string name="auto_cal_weak_fmt">Weak Field · %1$d µT · Auto-Filtering</string>
