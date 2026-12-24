@@ -24,7 +24,7 @@ Precision 72-tick compass dial, 2D bullseye & 1D edge inclinometer, tactile hapt
   <a href="https://github.com/nobrocoding/CompassX/network/members"><img src="https://img.shields.io/github/forks/nobrocoding/CompassX?style=flat-square&color=64D2FF" alt="GitHub forks"></a>
   <a href="https://github.com/nobrocoding/CompassX/releases/latest"><img src="https://img.shields.io/github/v/release/nobrocoding/CompassX?include_prereleases&style=flat-square&color=0A84FF&label=latest%20release" alt="Latest release"></a>
   <a href="https://github.com/nobrocoding/CompassX/releases"><img src="https://img.shields.io/github/downloads/nobrocoding/CompassX/total?style=flat-square&color=BF5AF2&label=installs" alt="Total installs from GitHub releases"></a>
-  <img src="https://img.shields.io/badge/status-1.0--beta-D9381E?style=flat-square" alt="Beta">
+  <img src="https://img.shields.io/badge/status-beta-D9381E?style=flat-square" alt="Beta">
   <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 7.0 or newer">
   <img src="https://img.shields.io/badge/built%20with-Kotlin%20%26%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose">
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-111111?style=flat-square" alt="License: MIT or Apache-2.0"></a>
