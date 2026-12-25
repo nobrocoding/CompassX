@@ -17,8 +17,8 @@ android {
     minSdk = 24
     targetSdk = 37
     // Increment for each new Obtainium release
-    versionCode = 2
-    versionName = "1.2-beta"
+    versionCode = 3
+    versionName = "1.3-beta"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

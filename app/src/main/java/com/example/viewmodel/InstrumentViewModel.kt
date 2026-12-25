@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BezelTickInterval
 import com.example.data.CoordsFormat
+import com.example.data.EffectiveRingerMode
 import com.example.data.ElevationSignalQuality
 import com.example.data.ElevationUnit
 import com.example.data.HapticIntensity
@@ -14,10 +15,12 @@ import com.example.data.InstrumentPreferences
 import com.example.data.InstrumentTab
 import com.example.data.InstrumentUiState
 import com.example.data.LevelMode
+import com.example.data.RingerModeOption
 import com.example.data.applyCardinalSnap
 import com.example.data.normalizeAngle
 import com.example.sensors.HapticEngine
 import com.example.sensors.InstrumentSensorManager
+import com.example.sensors.RingerModeObserver
 import com.example.ui.theme.InstrumentPalette
 import com.example.ui.theme.SurfaceMode
 import kotlinx.coroutines.Dispatchers
@@ -37,9 +40,12 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
 
     private val prefs = InstrumentPreferences(application)
     private val sensorManager = InstrumentSensorManager(application)
+    private val ringerObserver = RingerModeObserver(application)
     private val haptics = HapticEngine(application)
 
-    private val _uiState = MutableStateFlow(InstrumentUiState())
+    private val _uiState = MutableStateFlow(
+        InstrumentUiState(deviceRingerMode = ringerObserver.readCurrentMode()),
+    )
     val uiState: StateFlow<InstrumentUiState> = _uiState.asStateFlow()
 
     private var lastTickBucket: Int? = null
@@ -51,6 +57,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     init {
         purgeLegacyMapArtifacts(application)
         observePreferences()
+        observeRingerMode()
         observeSensors()
         observeLocation()
     }
@@ -91,8 +98,18 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
                         rollZeroOffset = stored.rollZeroOffset,
                         pitchZeroOffset = stored.pitchZeroOffset,
                         autoLevelMode = stored.autoLevelMode,
+                        ringerModeOption = stored.ringerModeOption,
+                        clickSoundEnabled = stored.clickSoundEnabled,
                     )
                 }
+            }
+        }
+    }
+
+    private fun observeRingerMode() {
+        viewModelScope.launch {
+            ringerObserver.ringerModeFlow.collect { mode ->
+                _uiState.update { cur -> cur.copy(deviceRingerMode = mode) }
             }
         }
     }
@@ -172,6 +189,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onStart() {
+        ringerObserver.start()
         sensorManager.startSensors()
         if (!_uiState.value.locationPermissionDenied) {
             sensorManager.startLocationUpdates()
@@ -179,6 +197,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onStop() {
+        ringerObserver.stop()
         sensorManager.stopSensors()
         sensorManager.stopLocationUpdates()
     }
@@ -222,20 +241,20 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
 
     fun selectTab(tab: InstrumentTab) {
         if (_uiState.value.activeTab == tab) return
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(activeTab = tab) }
     }
 
     fun selectLevelMode(mode: LevelMode) {
         if (_uiState.value.levelMode == mode) return
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(levelMode = mode) }
     }
 
     fun toggleNorthMode(requestLocationPermission: () -> Unit) {
         val cur = _uiState.value
         val nextRequested = !cur.trueNorthRequested
-        haptics.playTick(cur.hapticIntensity)
+        fireTick()
         viewModelScope.launch { prefs.setTrueNorth(nextRequested) }
 
         if (nextRequested) {
@@ -273,28 +292,28 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     fun toggleBearingLock() {
         val cur = _uiState.value
         if (cur.lockedBearing == null) {
-            haptics.playBearingLock(cur.hapticIntensity)
+            fireBearingLock()
             _uiState.update { it.copy(lockedBearing = normalizeAngle(cur.headingDegrees)) }
         } else {
-            haptics.playTick(cur.hapticIntensity)
+            fireTick()
             _uiState.update { it.copy(lockedBearing = null) }
         }
     }
 
     fun unlockBearing() {
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(lockedBearing = null) }
     }
 
     fun toggleCoordsFormat() {
         val next = if (_uiState.value.coordsFormat == CoordsFormat.DEC) CoordsFormat.DMS else CoordsFormat.DEC
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(coordsFormat = next) }
         viewModelScope.launch { prefs.setCoordsFormat(next) }
     }
 
     fun onCoordinatesCopied() {
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         showTemporaryBanner("Coordinates copied to clipboard")
     }
 
@@ -306,18 +325,18 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
                 return
             }
             ElevationSignalQuality.UNAVAILABLE -> {
-                haptics.playTick(cur.hapticIntensity)
+                fireTick()
                 showTemporaryBanner("GPS signal too weak for reliable elevation")
                 return
             }
             ElevationSignalQuality.ACQUIRING -> {
-                haptics.playTick(cur.hapticIntensity)
+                fireTick()
                 showTemporaryBanner("Acquiring GPS signal for elevation…")
                 return
             }
             ElevationSignalQuality.WEAK -> {
                 val next = if (cur.elevationUnit == ElevationUnit.METERS) ElevationUnit.FEET else ElevationUnit.METERS
-                haptics.playTick(cur.hapticIntensity)
+                fireTick()
                 _uiState.update { it.copy(elevationUnit = next) }
                 viewModelScope.launch { prefs.setElevationUnit(next) }
                 val accText = cur.elevationAccuracyMeters?.let { " (±${it.toInt()} m)" }.orEmpty()
@@ -325,7 +344,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
             }
             ElevationSignalQuality.GOOD -> {
                 val next = if (cur.elevationUnit == ElevationUnit.METERS) ElevationUnit.FEET else ElevationUnit.METERS
-                haptics.playTick(cur.hapticIntensity)
+                fireTick()
                 _uiState.update { it.copy(elevationUnit = next) }
                 viewModelScope.launch { prefs.setElevationUnit(next) }
             }
@@ -334,7 +353,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
 
     fun zeroOrResetLevel() {
         val cur = _uiState.value
-        haptics.playLevelLock(cur.hapticIntensity)
+        fireLevelLock()
         if (cur.hasZeroOffset) {
             _uiState.update { it.copy(rollZeroOffset = 0f, pitchZeroOffset = 0f) }
             viewModelScope.launch { prefs.setZeroOffsets(0f, 0f) }
@@ -350,31 +369,31 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setAutoLevelMode(enabled: Boolean) {
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(autoLevelMode = enabled) }
         viewModelScope.launch { prefs.setAutoLevelMode(enabled) }
     }
 
     // Sheets
     fun setShowThemeStudio(show: Boolean) {
-        if (show) haptics.playTick(_uiState.value.hapticIntensity)
+        if (show) fireTick()
         _uiState.update { it.copy(showThemeStudio = show, showHapticsSheet = false) }
     }
 
     fun setShowHapticsSheet(show: Boolean) {
-        if (show) haptics.playTick(_uiState.value.hapticIntensity)
+        if (show) fireTick()
         _uiState.update { it.copy(showHapticsSheet = show, showThemeStudio = false) }
     }
 
     // Theme Studio actions
     fun setSurfaceMode(mode: SurfaceMode) {
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(surfaceMode = mode) }
         viewModelScope.launch { prefs.setSurfaceMode(mode) }
     }
 
     fun setPalette(palette: InstrumentPalette) {
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(palette = palette, useDynamicColor = false) }
         viewModelScope.launch {
             prefs.setPalette(palette)
@@ -383,30 +402,54 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setHighContrast(enabled: Boolean) {
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(highContrast = enabled) }
         viewModelScope.launch { prefs.setHighContrast(enabled) }
     }
 
     fun toggleDynamicColor() {
         val next = !_uiState.value.useDynamicColor
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         _uiState.update { it.copy(useDynamicColor = next) }
         viewModelScope.launch { prefs.setUseDynamicColor(next) }
     }
 
-    // Haptics actions
+    // Haptics & Ringer Mode actions
     fun setBezelTickInterval(interval: BezelTickInterval) {
-        haptics.playTick(_uiState.value.hapticIntensity)
+        fireTick()
         lastTickBucket = null
         _uiState.update { it.copy(bezelTickInterval = interval) }
         viewModelScope.launch { prefs.setBezelTickInterval(interval) }
     }
 
     fun setHapticIntensity(intensity: HapticIntensity) {
-        haptics.playCardinalSnap(intensity)
+        fireCardinalSnap(intensity)
         _uiState.update { it.copy(hapticIntensity = intensity) }
         viewModelScope.launch { prefs.setHapticIntensity(intensity) }
+    }
+
+    fun setRingerModeOption(option: RingerModeOption) {
+        val liveDeviceMode = ringerObserver.readCurrentMode()
+        _uiState.update { it.copy(ringerModeOption = option, deviceRingerMode = liveDeviceMode) }
+        viewModelScope.launch { prefs.setRingerModeOption(option) }
+        // Preview feedback under the newly selected mode
+        val cur = _uiState.value
+        haptics.playCardinalSnap(
+            intensity = cur.hapticIntensity,
+            effectiveMode = resolveEffectiveMode(option, liveDeviceMode),
+            soundEnabled = cur.clickSoundEnabled,
+        )
+    }
+
+    fun setClickSoundEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(clickSoundEnabled = enabled) }
+        viewModelScope.launch { prefs.setClickSoundEnabled(enabled) }
+        val cur = _uiState.value
+        haptics.playTick(
+            intensity = cur.hapticIntensity,
+            effectiveMode = resolveEffectiveMode(cur.ringerModeOption),
+            soundEnabled = enabled,
+        )
     }
 
     fun dismissBanner() {
@@ -431,6 +474,36 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
         return applyCardinalSnap(normalizeAngle(rawMagnetic + offset))
     }
 
+    private fun resolveEffectiveMode(
+        option: RingerModeOption,
+        deviceMode: EffectiveRingerMode = ringerObserver.readCurrentMode(),
+    ): EffectiveRingerMode = when (option) {
+        RingerModeOption.AUTO -> deviceMode
+        RingerModeOption.RING -> EffectiveRingerMode.NORMAL
+        RingerModeOption.VIBRATE -> EffectiveRingerMode.VIBRATE
+        RingerModeOption.SILENT -> EffectiveRingerMode.SILENT
+    }
+
+    private fun fireTick(intensity: HapticIntensity = _uiState.value.hapticIntensity) {
+        val cur = _uiState.value
+        haptics.playTick(intensity, resolveEffectiveMode(cur.ringerModeOption), cur.clickSoundEnabled)
+    }
+
+    private fun fireCardinalSnap(intensity: HapticIntensity = _uiState.value.hapticIntensity) {
+        val cur = _uiState.value
+        haptics.playCardinalSnap(intensity, resolveEffectiveMode(cur.ringerModeOption), cur.clickSoundEnabled)
+    }
+
+    private fun fireLevelLock(intensity: HapticIntensity = _uiState.value.hapticIntensity) {
+        val cur = _uiState.value
+        haptics.playLevelLock(intensity, resolveEffectiveMode(cur.ringerModeOption), cur.clickSoundEnabled)
+    }
+
+    private fun fireBearingLock(intensity: HapticIntensity = _uiState.value.hapticIntensity) {
+        val cur = _uiState.value
+        haptics.playBearingLock(intensity, resolveEffectiveMode(cur.ringerModeOption), cur.clickSoundEnabled)
+    }
+
     private fun handleHeadingHaptics(
         heading: Float,
         interval: BezelTickInterval,
@@ -440,7 +513,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
         val nearCardinal = abs(heading % 90f) < 1.2f || abs(heading % 90f) > 88.8f
         if (nearCardinal && lastCardinalBucket != cardinalIdx) {
             lastCardinalBucket = cardinalIdx
-            haptics.playCardinalSnap(intensity)
+            fireCardinalSnap(intensity)
             return
         } else if (!nearCardinal) {
             lastCardinalBucket = null
@@ -449,7 +522,7 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
         if (interval.degrees <= 0) return
         val bucket = floor(normalizeAngle(heading) / interval.degrees).toInt()
         if (lastTickBucket != null && lastTickBucket != bucket) {
-            haptics.playTick(intensity)
+            fireTick(intensity)
         }
         lastTickBucket = bucket
     }
@@ -465,18 +538,20 @@ class InstrumentViewModel(application: Application) : AndroidViewModel(applicati
         if (activeTab != InstrumentTab.LEVEL) return
         if (levelMode == LevelMode.BULLSEYE_2D) {
             val isExact = abs(roll) < 0.6f && abs(pitch) < 0.6f
-            if (isExact && !wasLevel2D) haptics.playLevelLock(intensity)
+            if (isExact && !wasLevel2D) fireLevelLock(intensity)
             wasLevel2D = isExact
         } else {
             val isExact = abs(edgeTilt) < 0.5f
-            if (isExact && !wasLevel1D) haptics.playLevelLock(intensity)
+            if (isExact && !wasLevel1D) fireLevelLock(intensity)
             wasLevel1D = isExact
         }
     }
 
     override fun onCleared() {
         super.onCleared()
+        ringerObserver.stop()
         sensorManager.stopSensors()
         sensorManager.stopLocationUpdates()
+        haptics.release()
     }
 }

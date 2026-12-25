@@ -57,6 +57,7 @@ import com.example.data.BezelTickInterval
 import com.example.data.HapticIntensity
 import com.example.data.InstrumentUiState
 import com.example.data.MagneticFieldQuality
+import com.example.data.RingerModeOption
 import com.example.ui.components.ConnectedSegmentGroup
 import com.example.ui.theme.AzimuthTheme
 import com.example.ui.theme.RedHatDisplayFamily
@@ -77,6 +78,8 @@ fun HapticsSheet(
     onDismiss: () -> Unit,
     onSelectBezelTick: (BezelTickInterval) -> Unit,
     onSelectHapticIntensity: (HapticIntensity) -> Unit,
+    onSelectRingerMode: (RingerModeOption) -> Unit,
+    onToggleClickSound: (Boolean) -> Unit,
     onToggleAutoLevel: (Boolean) -> Unit,
 ) {
     val colors = AzimuthTheme.colors
@@ -97,22 +100,17 @@ fun HapticsSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.haptics_sheet_title),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = RedHatDisplayFamily,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = colors.onCanvas,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.haptics_sheet_subtitle),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                    color = colors.onCanvasMuted,
-                )
-            }
+            Text(
+                text = stringResource(R.string.haptics_sheet_title),
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = RedHatDisplayFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 28.sp,
+                    letterSpacing = (-0.56).sp,
+                ),
+                color = colors.onCanvas,
+                modifier = Modifier.weight(1f),
+            )
             Surface(
                 shape = CircleShape,
                 color = colors.cardHigh,
@@ -185,6 +183,15 @@ fun HapticsSheet(
                 }
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Sound / Ringer Mode & Click Audio Card
+        RingerModeCard(
+            state = state,
+            onSelectRingerMode = onSelectRingerMode,
+            onToggleClickSound = onToggleClickSound,
+        )
 
         Spacer(Modifier.height(14.dp))
 

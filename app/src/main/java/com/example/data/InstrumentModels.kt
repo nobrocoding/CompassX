@@ -38,6 +38,19 @@ enum class HapticIntensity(val label: String, val amplitude: Int, val durationMs
     STRONG("Strong", 235, 22L),
 }
 
+enum class RingerModeOption(val label: String) {
+    AUTO("Auto"),
+    RING("Ring"),
+    VIBRATE("Vibrate"),
+    SILENT("Silent"),
+}
+
+enum class EffectiveRingerMode {
+    NORMAL,
+    VIBRATE,
+    SILENT,
+}
+
 enum class MagneticFieldQuality {
     GOOD,
     FAIR,
@@ -103,9 +116,12 @@ data class InstrumentUiState(
     val rollZeroOffset: Float = 0f,
     val pitchZeroOffset: Float = 0f,
 
-    // Haptics
+    // Haptics & Ringer-aware audio feedback
     val bezelTickInterval: BezelTickInterval = BezelTickInterval.DEG_5,
     val hapticIntensity: HapticIntensity = HapticIntensity.CRISP,
+    val ringerModeOption: RingerModeOption = RingerModeOption.AUTO,
+    val deviceRingerMode: EffectiveRingerMode = EffectiveRingerMode.NORMAL,
+    val clickSoundEnabled: Boolean = true,
 ) {
     val calibratedRoll: Float
         get() = (rollDegrees - rollZeroOffset).coerceIn(-90f, 90f)
@@ -145,6 +161,20 @@ data class InstrumentUiState(
 
     val cardinal: String
         get() = cardinalDirection(headingDegrees)
+
+    val effectiveRingerMode: EffectiveRingerMode
+        get() = when (ringerModeOption) {
+            RingerModeOption.AUTO -> deviceRingerMode
+            RingerModeOption.RING -> EffectiveRingerMode.NORMAL
+            RingerModeOption.VIBRATE -> EffectiveRingerMode.VIBRATE
+            RingerModeOption.SILENT -> EffectiveRingerMode.SILENT
+        }
+
+    val hapticsActive: Boolean
+        get() = effectiveRingerMode != EffectiveRingerMode.SILENT
+
+    val soundActive: Boolean
+        get() = clickSoundEnabled && effectiveRingerMode == EffectiveRingerMode.NORMAL
 }
 
 fun normalizeAngle(deg: Float): Float {

@@ -55,11 +55,21 @@
     <string name="high_contrast_subtitle">Sharper outlines and stronger contrast</string>
 
     <!-- Haptics Settings Sheet -->
-    <string name="haptics_sheet_title">Haptics</string>
-    <string name="haptics_sheet_subtitle">Auto-calibrated sensors · tactile detents</string>
+    <string name="haptics_sheet_title">Settings</string>
     <string name="haptics_engine_title">Tactile Haptics Engine</string>
     <string name="bezel_tick_interval">Bezel Tick Interval</string>
     <string name="haptic_intensity">Haptic Intensity</string>
+    <string name="ringer_mode_label">Sound / Ringer Mode</string>
+    <string name="ringer_mode_auto_hint">Following phone switch</string>
+    <string name="ringer_mode_override_hint">Manual override</string>
+    <string name="click_sound_title">Click &amp; Detent Sound</string>
+    <string name="click_sound_subtitle_ring">Play crisp click audio in Ring mode</string>
+    <string name="click_sound_subtitle_vibrate">Muted in Vibrate mode</string>
+    <string name="click_sound_subtitle_silent">Paused in Silent mode</string>
+    <string name="ringer_status_ring_sound_on">Ring mode — haptics &amp; sound active</string>
+    <string name="ringer_status_ring_sound_off">Ring mode — haptics active, sound off</string>
+    <string name="ringer_status_vibrate">Vibrate mode — sound muted, haptics active</string>
+    <string name="ringer_status_silent">Silent mode — haptics &amp; sound paused</string>
     <string name="auto_cal_active_fmt">Auto-Calibrating · %1$d µT</string>
     <string name="auto_cal_interference_fmt">High Field · %1$d µT · Auto-Filtering</string>
     <string name="auto_cal_weak_fmt">Weak Field · %1$d µT · Auto-Filtering</string>

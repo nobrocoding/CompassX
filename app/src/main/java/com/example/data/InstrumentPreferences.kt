@@ -30,6 +30,8 @@ data class StoredPreferences(
     val rollZeroOffset: Float = 0f,
     val pitchZeroOffset: Float = 0f,
     val autoLevelMode: Boolean = false,
+    val ringerModeOption: RingerModeOption = RingerModeOption.AUTO,
+    val clickSoundEnabled: Boolean = true,
 )
 
 class InstrumentPreferences(private val context: Context) {
@@ -47,6 +49,8 @@ class InstrumentPreferences(private val context: Context) {
         val ROLL_OFFSET = floatPreferencesKey("roll_zero_offset")
         val PITCH_OFFSET = floatPreferencesKey("pitch_zero_offset")
         val AUTO_LEVEL_MODE = booleanPreferencesKey("auto_level_mode")
+        val RINGER_MODE_OPTION = stringPreferencesKey("ringer_mode_option")
+        val CLICK_SOUND_ENABLED = booleanPreferencesKey("click_sound_enabled")
 
         // Legacy removed keys purged once on startup
         val LEGACY_MAP_MODE = booleanPreferencesKey("map_mode_enabled")
@@ -68,6 +72,8 @@ class InstrumentPreferences(private val context: Context) {
             rollZeroOffset = prefs[Keys.ROLL_OFFSET] ?: 0f,
             pitchZeroOffset = prefs[Keys.PITCH_OFFSET] ?: 0f,
             autoLevelMode = prefs[Keys.AUTO_LEVEL_MODE] ?: false,
+            ringerModeOption = prefs[Keys.RINGER_MODE_OPTION].toEnumOrDefault(RingerModeOption.AUTO),
+            clickSoundEnabled = prefs[Keys.CLICK_SOUND_ENABLED] ?: true,
         )
     }
 
@@ -127,6 +133,14 @@ class InstrumentPreferences(private val context: Context) {
 
     suspend fun setAutoLevelMode(enabled: Boolean) {
         context.instrumentDataStore.edit { it[Keys.AUTO_LEVEL_MODE] = enabled }
+    }
+
+    suspend fun setRingerModeOption(option: RingerModeOption) {
+        context.instrumentDataStore.edit { it[Keys.RINGER_MODE_OPTION] = option.name }
+    }
+
+    suspend fun setClickSoundEnabled(enabled: Boolean) {
+        context.instrumentDataStore.edit { it[Keys.CLICK_SOUND_ENABLED] = enabled }
     }
 }
 

@@ -290,6 +290,8 @@ private fun AzimuthRootApp(
                 onDismiss = { viewModel.setShowHapticsSheet(false) },
                 onSelectBezelTick = viewModel::setBezelTickInterval,
                 onSelectHapticIntensity = viewModel::setHapticIntensity,
+                onSelectRingerMode = viewModel::setRingerModeOption,
+                onToggleClickSound = viewModel::setClickSoundEnabled,
                 onToggleAutoLevel = viewModel::setAutoLevelMode,
             )
 
