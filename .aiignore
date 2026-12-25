@@ -1,6 +1,13 @@
-logo.png
+# Protect license, governance, and branding files from AI edits
 LICENSE-MIT
 LICENSE-APACHE
 README.md
+SECURITY.md
+PRIVACY.md
+NOTICE
+CODE_OF_CONDUCT.md
+logo.png
+
+# Never save or commit uploaded reference screenshots
 public/assets/aistudio/
 public/
